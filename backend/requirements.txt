@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic
+pubchempy
+rdkit
+xgboost
+shap
+scikit-learn
+pandas
+numpy
+joblib
+httpx
+python-dotenv
