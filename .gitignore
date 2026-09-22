@@ -18,6 +18,7 @@ editorial-site/dist/
 # Large raw datasets (re-download; see README)
 backend/arcdfi_data/
 backend/fdmine_data/
+paper_archive/extracted_train/
 
 # Generated / rebuildable artifacts
 backend/backup_pre_retrain/
