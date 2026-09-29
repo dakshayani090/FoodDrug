@@ -219,6 +219,18 @@ export default function App() {
     const runId = ++runRef.current;
     const current = () => runRef.current === runId && !controller.signal.aborted;
 
+    // Whole-food mode: the panel below fetches /predict_whole_food itself.
+    // Returns before touching busy state — the compound pipeline (history,
+    // AI narrative, busy spinner) stays compound-only.
+    if (mode === 'whole') {
+      setWhole({ drug: drugName, food: foodName, id: runId });
+      setResult(null);
+      setError('');
+      setSuggestWhole(null);
+      setAi({ status: 'idle' });
+      return;
+    }
+
     busyRef.current = true;
     setBusy(true);
     setResult(null);
@@ -231,16 +243,6 @@ export default function App() {
       const url = `${window.location.pathname}?drug=${encodeURIComponent(drugName)}&food=${encodeURIComponent(foodName)}`;
       window.history.replaceState(null, '', url);
     } catch { /* ignore */ }
-
-    // Whole-food mode: the panel below fetches /predict_whole_food itself.
-    // The compound pipeline (history, AI narrative) stays compound-only.
-    if (mode === 'whole') {
-      setWhole({ drug: drugName, food: foodName, id: ++runRef.current });
-      setResult(null);
-      setError('');
-      setAi({ status: 'idle' });
-      return;
-    }
 
     try {
       const res = await fetch(`${API}/predict_interaction`, {
