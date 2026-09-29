@@ -5,9 +5,15 @@ import { ThinkingOrb } from 'thinking-orbs';
 const API = (import.meta.env.VITE_API_BASE || 'http://localhost:8000').replace(/\/$/, '');
 
 const CLASS_STYLE = {
-  0: { color: '#E5566B', badge: 'border-danger/40 text-danger bg-danger/10', name: 'Negative' },
-  1: { color: '#10B981', badge: 'border-safe/40 text-safe bg-safe/10', name: 'Positive' },
-  2: { color: '#9AA3B2', badge: 'border-white/15 text-stone-light bg-white/5', name: 'Non-significant' },
+  0: { color: '#E5566B', badge: 'border-danger/40 text-danger bg-danger/10', name: 'Negative', simple: 'Risky mix',
+      desc: 'At least one natural chemical in this food blocks a shared liver exit — worst case wins.',
+      simpleDesc: 'Risky mix — at least one natural chemical in this food blocks your medicine’s exit.' },
+  1: { color: '#10B981', badge: 'border-safe/40 text-safe bg-safe/10', name: 'Positive', simple: 'They interact',
+      desc: 'Constituents interact through non-CYP mechanisms (chelation, synergy, transport).',
+      simpleDesc: 'They interact — something in this food changes how the medicine works.' },
+  2: { color: '#9AA3B2', badge: 'border-white/15 text-stone-light bg-white/5', name: 'Non-significant', simple: 'Fine together',
+      desc: 'No meaningful clash across the evaluated constituents.',
+      simpleDesc: 'Looks fine together — nothing in this food clashed.' },
 };
 
 export default function WholeFoodPanel({ drug, food, simple }) {
@@ -15,6 +21,7 @@ export default function WholeFoodPanel({ drug, food, simple }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
+  const [topN, setTopN] = useState(5);
 
   useEffect(() => {
     if (!drug?.trim() || !food?.trim()) return;
@@ -27,7 +34,7 @@ export default function WholeFoodPanel({ drug, food, simple }) {
     fetch(`${API}/predict_whole_food`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ drug_name: drug.trim(), food_name: food.trim(), top_compounds: 5 }),
+      body: JSON.stringify({ drug_name: drug.trim(), food_name: food.trim(), top_compounds: topN }),
       signal: controller.signal,
     })
       .then(async (res) => {
@@ -51,9 +58,17 @@ export default function WholeFoodPanel({ drug, food, simple }) {
       });
 
     return () => controller.abort();
-  }, [drug, food]);
+  }, [drug, food, topN]);
 
   const meta = data ? (CLASS_STYLE[data.overall_class] || CLASS_STYLE[2]) : null;
+  const counts = data ? [0, 1, 2].map(c => data.all_compounds.filter(a => a.class === c).length) : [0, 0, 0];
+  const total = Math.max(1, data?.all_compounds.length || 1);
+  const blockedExits = {};
+  if (data) {
+    for (const a of data.all_compounds) {
+      for (const e of (a.shared_enzymes || [])) blockedExits[e] = (blockedExits[e] || 0) + 1;
+    }
+  }
 
   return (
     <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
@@ -69,9 +84,31 @@ export default function WholeFoodPanel({ drug, food, simple }) {
         </div>
         {meta && (
           <span className={`text-xs font-mono uppercase px-3 py-1.5 rounded-lg border self-start sm:self-auto ${meta.badge}`}>
-            {simple ? `Type ${data.overall_class}` : `Class ${data.overall_class} · ${meta.name}`}
+            {simple
+              ? `${meta.simple} · Type ${data.overall_class}`
+              : `Class ${data.overall_class} · ${meta.name}`}
           </span>
         )}
+      </div>
+
+      <div className="flex items-center gap-1 p-1 mb-6 w-fit rounded-xl bg-bg-elevated/70 border border-bg-border"
+        role="group" aria-label="Compounds evaluated">
+        <span className="px-2 text-[10px] font-mono text-stone uppercase">Check top</span>
+        {[5, 10, 25].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => setTopN(n)}
+            aria-pressed={topN === n}
+            className={`px-3 py-1.5 rounded-lg text-xs font-sans transition-all btn-press cursor-pointer ${
+              topN === n
+                ? 'bg-accent/20 text-[#FAF8F5] border border-accent/40'
+                : 'text-stone hover:text-[#FAF8F5] border border-transparent hover:bg-white/5'
+            }`}
+          >
+            {n}
+          </button>
+        ))}
       </div>
 
       <p className="text-[0.95rem] font-sans text-stone-light mb-6 max-w-3xl leading-relaxed">
@@ -95,6 +132,54 @@ export default function WholeFoodPanel({ drug, food, simple }) {
 
       {data && (
         <>
+          <div className="mb-6 p-4 rounded-xl bg-black/30 border-l-4 flex items-start gap-3"
+            style={{ borderColor: meta.color }}>
+            <div>
+              <div className="text-base font-sans font-semibold" style={{ color: meta.color }}>
+                {simple ? meta.simple : `${meta.name} interaction`}
+              </div>
+              <p className="text-sm font-sans text-stone-light leading-relaxed mt-0.5">
+                {simple ? meta.simpleDesc : meta.desc}
+              </p>
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <div className="text-xs font-mono tracking-widest text-stone uppercase mb-2">
+              {simple ? 'HOW THE MIX VOTED' : 'CLASS DISTRIBUTION'}
+            </div>
+            <div className="flex h-3 rounded-full overflow-hidden bg-[#080C12]" role="img"
+              aria-label={`${counts[0]} negative, ${counts[1]} positive, ${counts[2]} non-significant`}>
+              {[0, 1, 2].map((c) => counts[c] > 0 && (
+                <div key={c} className="h-full transition-all duration-700"
+                  style={{ width: `${(counts[c] / total) * 100}%`, backgroundColor: CLASS_STYLE[c].color }} />
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono text-stone">
+              {[0, 1, 2].map((c) => (
+                <span key={c} className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-sm" style={{ backgroundColor: CLASS_STYLE[c].color }} />
+                  {simple ? CLASS_STYLE[c].simple : CLASS_STYLE[c].name}: {counts[c]}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {Object.keys(blockedExits).length > 0 && (
+            <div className="mb-6">
+              <div className="text-xs font-mono tracking-widest text-stone uppercase mb-2">
+                {simple ? 'BLOCKED EXITS' : 'SHARED CYP ENZYMES HIT'}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(blockedExits).map(([e, n]) => (
+                  <span key={e} className="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-danger/10 border border-danger/30 text-danger">
+                    CYP{e} × {n} compound{n > 1 ? 's' : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="text-xs font-mono tracking-widest text-stone uppercase mb-3">
             {simple ? 'WHAT DROVE THE ANSWER' : 'DRIVING COMPOUNDS'}
           </div>
