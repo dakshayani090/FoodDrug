@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import quote
 from rdkit import Chem
 from rdkit import RDLogger
+from rdkit.Chem import Descriptors
 
 RDLogger.DisableLog('rdApp.*')
 BASE = Path(__file__).resolve().parent
@@ -37,6 +38,37 @@ def canon(s):
         return Chem.MolToSmiles(m) if m else None
     except Exception:
         return None
+
+
+# Nutritionally meaningful elements: kept even though they are tiny.
+# Everything else sub-molecular (bulk gases, water, bare carbon/sulfur…)
+# is a FooDB bulk-annotation artifact, not a screenable constituent.
+MINERALS = {
+    "calcium", "iron", "magnesium", "zinc", "potassium", "sodium",
+    "phosphorus", "iodine", "selenium", "copper", "manganese",
+    "chromium", "molybdenum", "fluoride", "chloride",
+}
+
+
+def keep_compound(name, smiles):
+    """True for screenable food constituents.
+
+    Drops elemental artifacts: <3 heavy atoms, or single-element molecules
+    (N2, O2, O3, bare C/S…), unless a nutritionally relevant mineral.
+    """
+    if str(name).strip().casefold() in MINERALS:
+        return True
+    try:
+        mol = Chem.MolFromSmiles(str(smiles))
+        if mol is None:
+            return False
+        if Descriptors.HeavyAtomCount(mol) < 3:
+            return False
+        if len({a.GetSymbol() for a in mol.GetAtoms()}) == 1:
+            return False
+        return True
+    except Exception:
+        return False
 
 
 def pubchem_smiles(name):
@@ -145,10 +177,11 @@ def build_full():
             if len(picked) >= MAX_PER_FOOD:
                 break
             smi = local[pid]["smiles"]
-            if smi in seen:
+            nm = local[pid]["name"]
+            if smi in seen or not keep_compound(nm, smi):
                 continue
             seen.add(smi)
-            picked.append({"name": local[pid]["name"], "smiles": smi,
+            picked.append({"name": nm, "smiles": smi,
                            "mg": mg, "_inh": smi in inhibitors})
         # Guarantee inhibitors: append any missing, then keep top 25
         # with inhibitors ranked first so they are never trimmed.
@@ -191,7 +224,10 @@ def build_curated():
         entry = grouped.setdefault(key, {"food_name": food, "compounds": []})
         if len(entry["compounds"]) < MAX_PER_FOOD and all(
                 c["smiles"] != cs for c in entry["compounds"]):
-            entry["compounds"].append({"name": comp, "smiles": cs})
+            if keep_compound(comp, cs):
+                entry["compounds"].append({"name": comp, "smiles": cs})
+            else:
+                skipped.append(f"{food} / {comp} (elemental artifact)")
     print(f"  skipped (unresolvable): {len(skipped)}")
     for s in skipped:
         print("   -", s)

@@ -702,7 +702,7 @@ def alternatives(req: AlternativesRequest):
         food_smiles = food_entry["smiles"] if food_entry else None
         if food_smiles is None:
             continue
-        flags, _, _fb = cyp_flags(drug["smiles"], food_smiles)
+        flags, _, _, _fb = cyp_flags(drug["smiles"], food_smiles)
         feats.append(moe + flags)
         names.append(entry["name"])
 
