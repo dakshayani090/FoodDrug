@@ -32,7 +32,7 @@ export default function DosageSimulator({ baseScore, drugName, foodName, simple 
   const projectedScore = Math.min(100, Math.round(baseScore * currentTier.multiplier));
 
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border">
+    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
         <div>
           <div className="text-xs font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">

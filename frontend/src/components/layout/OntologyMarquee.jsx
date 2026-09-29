@@ -1,4 +1,5 @@
 import ScrollVelocity from '../reactbits/ScrollVelocity';
+import ScrollFloat from '../reactbits/ScrollFloat';
 
 export default function OntologyMarquee() {
   const line1 = (
@@ -20,9 +21,12 @@ export default function OntologyMarquee() {
           <span className="text-[11px] font-mono tracking-editorial text-accent uppercase font-medium block">
             [ VALIDATED DATA SOURCES ]
           </span>
-          <h3 className="text-2xl sm:text-3xl font-serif text-[#FAF8F5] font-normal mt-2">
-            Integrated chemical taxonomies &amp; metabolomes.
-          </h3>
+          <ScrollFloat
+            containerClassName="text-2xl sm:text-3xl mt-2"
+            textClassName="editorial font-serif font-normal text-[#FAF8F5] text-left"
+          >
+            Integrated chemical taxonomies & metabolomes.
+          </ScrollFloat>
         </div>
         <div className="text-[11px] font-mono tracking-widest text-stone uppercase">
           KINETIC VELOCITY STREAM

@@ -18,11 +18,14 @@ editorial-site/dist/
 # Large raw datasets (re-download; see README)
 backend/arcdfi_data/
 backend/fdmine_data/
+backend/foodb_raw/
+backend/foodb_2020_04_07_csv/
 paper_archive/extracted_train/
 
 # Generated / rebuildable artifacts
 backend/backup_pre_retrain/
 backend/food_moe_cache.pkl
+backend/pubchem_cache.json
 
 # OS / editor
 .DS_Store

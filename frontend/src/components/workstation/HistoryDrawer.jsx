@@ -2,7 +2,7 @@ import { History, Trash2, ArrowRight, FlaskConical } from 'lucide-react';
 
 export default function HistoryDrawer({ history, onSelect, onClear, onNewAnalysis, simple }) {
   return (
-    <section className="p-6 md:p-10 rounded-2xl bg-bg-surface border border-bg-border max-w-5xl mx-auto">
+    <section className="p-6 md:p-10 rounded-2xl bg-bg-surface border border-bg-border surface-3d max-w-5xl mx-auto">
       <div className="flex items-center justify-between pb-6 border-b border-bg-border mb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-stone uppercase flex items-center gap-1.5">

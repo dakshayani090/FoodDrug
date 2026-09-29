@@ -14,7 +14,7 @@ export default function ShapAnalysis({ compound, explainedClass, labels, simple 
   const classNameStr = labels?.[String(explainedClass)] || `Class ${explainedClass}`;
 
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border">
+    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">

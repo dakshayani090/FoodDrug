@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import random
+import threading
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -15,10 +16,11 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, StringConstraints
-from rdkit import Chem
-from rdkit.Chem import AllChem
+from rdkit import Chem, DataStructs
+from rdkit.Chem import AllChem, rdMolDescriptors
 
 from biomed_features import FEATURE_18, compute_moe, pair_features, pairwise_from_cached
+from food_sources import found_in
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
@@ -38,7 +40,38 @@ DISCLAIMER = (
 FOOD_MOE_CACHE_PATH = BASE_DIR / "food_moe_cache.pkl"
 CYP_DRUG_SUBS_PATH = BASE_DIR / "cyp_drug_substrates.pkl"
 CYP_FOOD_INH_PATH = BASE_DIR / "cyp_food_inhibitors.pkl"
+FOOD_MAP_PATH = BASE_DIR / "food_to_compounds.pkl"
+PUBCHEM_CACHE_PATH = BASE_DIR / "pubchem_cache.json"
 ALTERNATIVES_SAMPLE_SIZE = 1500
+
+_PUBCHEM_LOCK = threading.Lock()
+_PUBCHEM_DISK_CACHE: dict = {}
+
+
+def _load_pubchem_disk_cache():
+    if not PUBCHEM_CACHE_PATH.exists():
+        return
+    try:
+        data = json.loads(PUBCHEM_CACHE_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            for k, v in data.items():
+                if isinstance(v, dict) and "smiles" in v:
+                    _PUBCHEM_DISK_CACHE[str(k).strip().casefold()] = v
+        logger.info("PubChem disk cache loaded: %d entries", len(_PUBCHEM_DISK_CACHE))
+    except Exception:
+        logger.exception("Failed to load PubChem disk cache")
+
+
+def _save_pubchem_disk_cache():
+    try:
+        tmp = PUBCHEM_CACHE_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(_PUBCHEM_DISK_CACHE, indent=2), encoding="utf-8")
+        tmp.replace(PUBCHEM_CACHE_PATH)
+    except Exception:
+        logger.exception("Failed to save PubChem disk cache")
+
+
+_load_pubchem_disk_cache()
 
 CYP_ENZYMES = ["1A2", "2C9", "2C19", "2D6", "3A4"]
 CYP_FEATURES = [f"drug_sub_{e}" for e in CYP_ENZYMES] + [f"food_inh_{e}" for e in CYP_ENZYMES]
@@ -67,14 +100,44 @@ def _canon_smiles(s):
         return None
 
 
+def _lookup_flags(mapping, smiles):
+    """Exact canonical match, then stereo-stripped, then tautomer-canonical.
+
+    PubChem sometimes serves isomeric vs flat vs tautomeric SMILES for the
+    same compound across requests (and its CDN varies). CYP binding cares
+    about connectivity, so try all forms before giving up. Stored lookups
+    are untouched: pairs that matched before behave identically.
+    Returns (enzyme_set, used_fallback).
+    """
+    cands = []
+    try:
+        mol = Chem.MolFromSmiles(str(smiles))
+        if mol is not None:
+            cands.append(Chem.MolToSmiles(mol))
+            cands.append(Chem.MolToSmiles(mol, isomericSmiles=False))
+            try:
+                from rdkit.Chem.MolStandardize import rdMolStandardize
+                taut = rdMolStandardize.TautomerEnumerator().Canonicalize(mol)
+                cands.append(Chem.MolToSmiles(taut))
+                cands.append(Chem.MolToSmiles(taut, isomericSmiles=False))
+            except Exception:
+                pass
+    except Exception:
+        pass
+    for i, cand in enumerate(cands):
+        if cand and cand in mapping:
+            return mapping[cand], i > 0
+    return set(), False
+
+
 def cyp_flags(drug_smiles, food_smiles):
-    d_canon = _canon_smiles(drug_smiles)
-    f_canon = _canon_smiles(food_smiles)
-    d_subs = app.state.drug_cyp_subs.get(d_canon, set()) if d_canon else set()
-    f_inh = app.state.food_cyp_inh.get(f_canon, set()) if f_canon else set()
+    d_subs, d_fb = _lookup_flags(app.state.drug_cyp_subs,
+                                 _canon_smiles(drug_smiles))
+    f_inh, f_fb = _lookup_flags(app.state.food_cyp_inh,
+                                _canon_smiles(food_smiles))
     flags = [1.0 if e in d_subs else 0.0 for e in CYP_ENZYMES] + \
             [1.0 if e in f_inh else 0.0 for e in CYP_ENZYMES]
-    return flags, d_subs, f_inh
+    return flags, d_subs, f_inh, (d_fb or f_fb)
 
 
 @asynccontextmanager
@@ -115,10 +178,16 @@ async def lifespan(app):
     csv_path = BASE_DIR / "food_compounds_cleaned.csv"
     if csv_path.exists():
         frame = pd.read_csv(csv_path)
-        for row in frame[["name", "smiles"]].dropna().itertuples(index=False):
+        cols = ["name", "smiles"] + (["public_id"] if "public_id" in frame.columns else [])
+        for row in frame[cols].dropna().itertuples(index=False):
             name, smiles = str(row.name).strip(), str(row.smiles).strip()
             if name and smiles:
-                lookup[name.casefold()] = {"name": name, "smiles": smiles}
+                entry = {"name": name, "smiles": smiles}
+                if "public_id" in frame.columns:
+                    pid = str(getattr(row, "public_id", "")).strip()
+                    if pid and pid.lower() != "nan":
+                        entry["public_id"] = pid
+                lookup[name.casefold()] = entry
 
     app.state.model = model
     app.state.explainer = explainer
@@ -132,6 +201,18 @@ async def lifespan(app):
     app.state.food_names = sorted(
         (r["name"] for r in lookup.values()), key=str.casefold
     )
+
+    # Whole-food -> compounds map (optional; empty dict if not built yet)
+    if FOOD_MAP_PATH.exists():
+        try:
+            food_map = joblib.load(FOOD_MAP_PATH)
+            logger.info("Whole-food map loaded: %d foods", len(food_map))
+        except Exception:
+            logger.exception("Failed to load whole-food map")
+            food_map = {}
+    else:
+        food_map = {}
+    app.state.food_map = food_map
 
     if FOOD_MOE_CACHE_PATH.exists():
         logger.info("Loading food MOE cache from disk...")
@@ -217,8 +298,13 @@ def pubchem_json(path):
 
 @lru_cache(maxsize=512)
 def resolve_pubchem(name):
+    key = str(name).strip().casefold()
+    with _PUBCHEM_LOCK:
+        hit = _PUBCHEM_DISK_CACHE.get(key)
+    if hit:
+        return dict(hit)
     from urllib.parse import quote
-    encoded = quote(name, safe="")
+    encoded = quote(str(name).strip(), safe="")
     data = pubchem_json(f"compound/name/{encoded}/cids/JSON")
     cids = data.get("IdentifierList", {}).get("CID", [])
     if not cids:
@@ -238,22 +324,61 @@ def resolve_pubchem(name):
     smiles = record.get("SMILES") or record.get("IsomericSMILES")
     if not smiles:
         raise HTTPException(422, "No stereochemical SMILES available")
-    return {"smiles": smiles, "cid": cid, "source": "PubChem"}
+    result = {"smiles": smiles, "cid": cid, "source": "PubChem"}
+    with _PUBCHEM_LOCK:
+        _PUBCHEM_DISK_CACHE[key] = result
+        _save_pubchem_disk_cache()
+    return dict(result)
 
 
 def resolve_compound(name, kind):
+    # Foods resolve locally (FooDB structures). Drugs ALWAYS go to PubChem:
+    # the local CSV is a food database and its drug entries are unreliable
+    # (wrong tautomer/Metabolite forms, e.g. simvastatin open-acid,
+    # tetracycline name collision) — verified by quiz regression 74→63%.
     if kind == "food":
-        entry = app.state.food_lookup.get(name.casefold())
+        entry = app.state.food_lookup.get(str(name).strip().casefold())
         if entry:
+            pid = entry.get("public_id")
             return {
                 "query": name,
                 "resolved_name": entry["name"],
                 "smiles": entry["smiles"],
                 "cid": None,
                 "source": "Local compound dataset",
+                "public_id": pid,
+                "foodb_url": f"https://foodb.ca/compounds/{pid}" if pid else None,
+                "found_in": found_in(entry["name"]),
             }
     result = resolve_pubchem(name)
-    return {"query": name, "resolved_name": name, **result}
+    out = {"query": name, "resolved_name": name, **result}
+    if kind == "food":
+        out["found_in"] = found_in(name)
+    return out
+
+
+def fingerprint_tanimoto(smiles_a, smiles_b):
+    """Morgan-fingerprint Tanimoto similarity between two structures."""
+    try:
+        ma = Chem.MolFromSmiles(str(smiles_a))
+        mb = Chem.MolFromSmiles(str(smiles_b))
+        if ma is None or mb is None:
+            return None
+        fa = rdMolDescriptors.GetMorganFingerprintAsBitVect(ma, 2)
+        fb = rdMolDescriptors.GetMorganFingerprintAsBitVect(mb, 2)
+        return round(float(DataStructs.TanimotoSimilarity(fa, fb)), 3)
+    except Exception:
+        return None
+
+
+def similarity_band(tanimoto):
+    if tanimoto is None:
+        return None
+    if tanimoto >= 0.7:
+        return "closely related structures"
+    if tanimoto >= 0.4:
+        return "shared chemical scaffolds"
+    return "distinct chemistry"
 
 
 def validate_probabilities(probabilities):
@@ -333,6 +458,131 @@ def search_foods(q: str = Query(min_length=1, max_length=100)):
     }
 
 
+@app.get("/foods/whole/search")
+def search_whole_foods(q: str = Query(min_length=1, max_length=100)):
+    query = q.strip().casefold()
+    if not query:
+        return {"results": []}
+    names = [v["food_name"] for v in app.state.food_map.values()
+             if query in v["food_name"].casefold()]
+    return {"results": sorted(names, key=str.casefold)[:10]}
+
+
+@app.get("/drugs/search")
+def search_drugs(q: str = Query(min_length=1, max_length=100)):
+    query = q.strip().casefold()
+    if not query:
+        return {"results": []}
+    # Local compound dataset first (offline, includes Warfarin etc.)
+    local = [r["name"] for r in app.state.food_lookup.values()
+             if query in r["name"].casefold()]
+    local_sorted = sorted(local, key=str.casefold)
+    # Include previously resolved PubChem names from disk cache
+    with _PUBCHEM_LOCK:
+        cached = [v for k, v in _PUBCHEM_DISK_CACHE.items() if query in k]
+    # Use keys as display names; values hold smiles/cid
+    cached_names = sorted(
+        [k for k in _PUBCHEM_DISK_CACHE if query in k], key=str.casefold
+    )
+    seen = set()
+    out = []
+    for name in local_sorted + cached_names:
+        key = name.casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(name)
+        if len(out) >= 10:
+            break
+    return {"results": out}
+
+
+class WholeFoodRequest(BaseModel):
+    drug_name: CompoundName
+    food_name: CompoundName
+    top_compounds: int = Field(default=5, ge=1, le=25)
+
+
+def short_label(cls):
+    return app.state.labels[str(cls)].split(" ")[0]
+
+
+@app.post("/predict_whole_food")
+def predict_whole_food(req: WholeFoodRequest):
+    food_key = req.food_name.strip().casefold()
+    entry = app.state.food_map.get(food_key)
+    if not entry:
+        raise HTTPException(
+            404, f"'{req.food_name.strip()}' not found in whole-food database")
+
+    drug = resolve_compound(req.drug_name, "drug")
+    compounds = entry["compounds"][:req.top_compounds]
+
+    evaluated = []
+    for comp in compounds:
+        moe = pair_features(drug["smiles"], comp["smiles"])
+        if moe is None:
+            continue
+        flags, d_subs, f_inh, _fb = cyp_flags(drug["smiles"], comp["smiles"])
+        frame = pd.DataFrame([moe + flags], columns=app.state.features,
+                             dtype=float)
+        try:
+            predicted = int(app.state.model.predict(frame)[0])
+            values = np.asarray(app.state.model.predict_proba(frame))[0]
+        except Exception:
+            logger.exception("Whole-food inference failed for %s",
+                             comp["name"])
+            continue
+        idx = list(app.state.classes).index(predicted)
+        evaluated.append({
+            "compound": comp["name"],
+            "class": predicted,
+            "label": short_label(predicted),
+            "confidence": round(float(values[idx]), 3),
+            "shared_enzymes": sorted(d_subs & f_inh),
+        })
+
+    if not evaluated:
+        raise HTTPException(422, "Could not evaluate any compound in "
+                                 f"'{entry['food_name']}'")
+
+    # Worst case wins, with one guardrail: a Negative vote drives the
+    # overall class only when a shared CYP enzyme grounds it. This matches
+    # the model's own semantics (training labels assign 0 exactly on
+    # CYP-shared conflicts) and keeps ubiquitous weak flavonoid signals
+    # from painting every fruit red.
+    grounded_zero = [r for r in evaluated
+                     if r["class"] == 0 and r["shared_enzymes"]]
+    ungrounded_zero = [r for r in evaluated
+                       if r["class"] == 0 and not r["shared_enzymes"]]
+    if grounded_zero:
+        overall = 0
+        driving = sorted(grounded_zero, key=lambda r: -r["confidence"])
+    else:
+        classes = [r["class"] for r in evaluated]
+        overall = 1 if 1 in classes else 2
+        driving = sorted([r for r in evaluated if r["class"] == overall],
+                         key=lambda r: -r["confidence"])
+    note = None
+    if ungrounded_zero:
+        note = (f"{len(ungrounded_zero)} compound(s) predicted Negative "
+                f"without a shared CYP enzyme in our 5-enzyme panel "
+                f"({', '.join(r['compound'] for r in ungrounded_zero[:3])}"
+                f"{', …' if len(ungrounded_zero) > 3 else ''}); "
+                f"not counted toward the overall class.")
+
+    return {
+        "drug": req.drug_name.strip(),
+        "food": entry["food_name"],
+        "overall_class": overall,
+        "overall_label": app.state.labels[str(overall)],
+        "compounds_evaluated": len(evaluated),
+        "driving_compounds": driving,
+        "all_compounds": sorted(evaluated, key=lambda r: -r["confidence"]),
+        "aggregation_note": note,
+        "disclaimer": DISCLAIMER,
+    }
+
+
 @app.post("/predict_interaction")
 def predict_interaction(req: PairRequest):
     drug = resolve_compound(req.drug_name, "drug")
@@ -342,12 +592,17 @@ def predict_interaction(req: PairRequest):
     if moe is None:
         raise HTTPException(422, "Could not compute pairwise MOE features")
 
-    flags, d_subs, f_inh = cyp_flags(drug["smiles"], food["smiles"])
+    flags, d_subs, f_inh, cyp_fallback = cyp_flags(drug["smiles"], food["smiles"])
     feats = moe + flags
 
     frame = pd.DataFrame([feats], columns=app.state.features, dtype=float)
 
     warnings = []
+    if cyp_fallback:
+        warnings.append(
+            "Structure matched by connectivity (stereochemistry ignored) "
+            "for CYP lookup."
+        )
     try:
         predicted = int(app.state.model.predict(frame)[0])
         if predicted not in app.state.classes:
@@ -384,6 +639,8 @@ def predict_interaction(req: PairRequest):
             sum(probabilities[k] * w for k, w in app.state.weights.items()), 1
         )
 
+    tanimoto = fingerprint_tanimoto(drug["smiles"], food["smiles"])
+
     return {
         "interaction": {
             "combined_class": predicted,
@@ -392,6 +649,11 @@ def predict_interaction(req: PairRequest):
             "probabilities": probabilities,
             "risk_score": score,
             "score_type": "heuristic_index" if score is not None else None,
+        },
+        "similarity": {
+            "tanimoto": tanimoto,
+            "band": similarity_band(tanimoto),
+            "method": "Morgan fingerprint (radius 2) Tanimoto",
         },
         "drug": {**drug, "top_features": top_features},
         "food": {**food, "top_features": []},
@@ -440,7 +702,7 @@ def alternatives(req: AlternativesRequest):
         food_smiles = food_entry["smiles"] if food_entry else None
         if food_smiles is None:
             continue
-        flags, _, _ = cyp_flags(drug["smiles"], food_smiles)
+        flags, _, _fb = cyp_flags(drug["smiles"], food_smiles)
         feats.append(moe + flags)
         names.append(entry["name"])
 

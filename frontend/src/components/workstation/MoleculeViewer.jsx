@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, RotateCcw, LoaderCircle, Atom, ExternalLink } from 'lucide-react';
+import { Box, RotateCcw, Atom, ExternalLink, Apple } from 'lucide-react';
+import { ThinkingOrb } from 'thinking-orbs';
 
 const API = (import.meta.env.VITE_API_BASE || 'http://localhost:8000').replace(/\/$/, '');
 
@@ -94,7 +95,27 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
   }
 
   return (
-    <article className="p-6 rounded-2xl bg-bg-surface border border-bg-border flex flex-col justify-between">
+    <article className="p-6 rounded-2xl bg-bg-surface border border-bg-border surface-3d flex flex-col justify-between">
+      {kind === 'food' && Array.isArray(compound.found_in) && compound.found_in.length > 0 && (
+        <div className="mb-4 pb-3 border-b border-bg-border flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-stone uppercase">
+            <Apple size={12} className="text-safe" />
+            This compound is found in these foods:
+          </span>
+          {compound.found_in.map((f) => (
+            <span key={f} className="px-2 py-0.5 rounded-full text-[11px] font-sans bg-safe/10 border border-safe/25 text-safe">
+              {f}
+            </span>
+          ))}
+          {compound.foodb_url && (
+            <a href={compound.foodb_url} target="_blank" rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-mono text-accent-light hover:underline">
+              all sources on FooDB
+              <ExternalLink size={11} />
+            </a>
+          )}
+        </div>
+      )}
       <div>
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -137,7 +158,7 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
                 disabled={busy}
                 className="inline-flex items-center space-x-2 px-4 py-2 bg-bg-elevated hover:bg-accent/20 border border-bg-border hover:border-accent/40 rounded-lg text-xs font-mono text-[#FAF8F5] transition-all cursor-pointer disabled:opacity-50"
               >
-                {busy ? <LoaderCircle className="animate-spin" size={14} /> : <Box size={14} />}
+                {busy ? <ThinkingOrb state="shaping" size={20} theme="dark" aria-label="Minimizing force field…" /> : <Box size={14} />}
                 <span>{busy ? 'Minimizing force field…' : 'Generate 3D Conformer'}</span>
               </button>
             </div>

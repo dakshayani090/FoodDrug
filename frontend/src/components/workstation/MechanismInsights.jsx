@@ -56,7 +56,7 @@ export default function MechanismInsights({ cls, drug, food, probabilities }) {
   ];
 
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border interactive-card">
+    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d interactive-card">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <span className="text-xs font-mono tracking-widest text-accent uppercase">

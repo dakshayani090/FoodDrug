@@ -1,4 +1,5 @@
 import ScrollStack, { ScrollStackItem } from '../reactbits/ScrollStack';
+import ScrollFloat from '../reactbits/ScrollFloat';
 
 export default function PipelineSection() {
   const steps = [
@@ -38,9 +39,12 @@ export default function PipelineSection() {
           <span className="text-[11px] font-mono tracking-editorial text-accent uppercase font-medium block">
             [ ARCHITECTURE — THE COMPUTATIONAL ENGINE ]
           </span>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif text-[#FAF8F5] font-normal">
+          <ScrollFloat
+            containerClassName="text-3xl sm:text-4xl md:text-5xl mt-0"
+            textClassName="editorial font-serif font-normal text-[#FAF8F5] text-left"
+          >
             Three layers of molecular intelligence.
-          </h2>
+          </ScrollFloat>
         </div>
         <p className="text-xs font-mono tracking-widest text-stone uppercase max-w-xs leading-relaxed">
           SCROLL TO INSPECT THE FEATURIZATION, INFERENCE, AND EXPLANABILITY PIPELINE.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Leaf, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { Leaf, ShieldCheck } from 'lucide-react';
+import { ThinkingOrb } from 'thinking-orbs';
 
 const API = (import.meta.env.VITE_API_BASE || 'http://localhost:8000').replace(/\/$/, '');
 
@@ -42,7 +43,7 @@ export default function AlternativesPanel({ drug }) {
   }, [drug]);
 
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border">
+    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-safe uppercase flex items-center gap-1.5">
@@ -64,7 +65,7 @@ export default function AlternativesPanel({ drug }) {
 
       {busy && (
         <div className="p-6 flex items-center space-x-3 text-xs font-mono text-stone-light">
-          <LoaderCircle size={16} className="animate-spin text-accent" />
+          <ThinkingOrb state="searching" size={20} theme="dark" aria-label={`Scoring food library against ${drug}…`} />
           <span>Scoring food compound library against {drug} affinity matrix…</span>
         </div>
       )}

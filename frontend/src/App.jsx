@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  FlaskConical, LoaderCircle, ArrowRight, Info,
+  FlaskConical, ArrowRight, Info, Apple, ExternalLink,
   Sparkles, CheckCircle2, AlertTriangle, XCircle, ArrowLeftRight, Languages
 } from 'lucide-react';
+import { ThinkingOrb } from 'thinking-orbs';
 
-import SplashCursor from './components/reactbits/SplashCursor';
 import SplitText from './components/reactbits/SplitText';
-import ShinyText from './components/reactbits/ShinyText';
+import TiltCard from './components/reactbits/TiltCard';
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import PipelineSection from './components/layout/PipelineSection';
@@ -20,6 +20,8 @@ import RiskGauge from './components/workstation/RiskGauge';
 import AlternativesPanel from './components/workstation/AlternativesPanel';
 import HistoryDrawer from './components/workstation/HistoryDrawer';
 import CypMatrix from './components/workstation/CypMatrix';
+import WholeFoodPanel from './components/workstation/WholeFoodPanel';
+import PathwayDiagram from './components/workstation/PathwayDiagram';
 import MolecularTelemetry from './components/workstation/MolecularTelemetry';
 import DosageSimulator from './components/workstation/DosageSimulator';
 import TextSizeControl from './components/workstation/TextSizeControl';
@@ -85,6 +87,9 @@ export default function App() {
   const [ai, setAi] = useState({ status: 'idle' });
   const [textSize, setTextSize] = useState(() => localStorage.getItem('fda-textsize') || 'medium');
   const [simple, setSimple] = useState(() => localStorage.getItem('fda-simple') === '1');
+  const [mode, setMode] = useState(() => localStorage.getItem('fda-mode') || 'compound');
+  const [whole, setWhole] = useState(null);
+  const [suggestWhole, setSuggestWhole] = useState(null);
 
   const requestRef = useRef(null);
   const runRef = useRef(0);
@@ -102,6 +107,11 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('fda-simple', simple ? '1' : '0');
   }, [simple]);
+
+  // Analysis mode preference
+  useEffect(() => {
+    localStorage.setItem('fda-mode', mode);
+  }, [mode]);
 
   // Persist session audit trail
   useEffect(() => {
@@ -178,6 +188,8 @@ export default function App() {
     setDrug('');
     setFood('');
     setResult(null);
+    setWhole(null);
+    setSuggestWhole(null);
     setAi({ status: 'idle' });
     setError('');
     setTab('analysis');
@@ -211,6 +223,7 @@ export default function App() {
     setBusy(true);
     setResult(null);
     setError('');
+    setSuggestWhole(null);
     setAi({ status: 'idle' });
 
     // Keep shareable URL in sync
@@ -218,6 +231,16 @@ export default function App() {
       const url = `${window.location.pathname}?drug=${encodeURIComponent(drugName)}&food=${encodeURIComponent(foodName)}`;
       window.history.replaceState(null, '', url);
     } catch { /* ignore */ }
+
+    // Whole-food mode: the panel below fetches /predict_whole_food itself.
+    // The compound pipeline (history, AI narrative) stays compound-only.
+    if (mode === 'whole') {
+      setWhole({ drug: drugName, food: foodName, id: ++runRef.current });
+      setResult(null);
+      setError('');
+      setAi({ status: 'idle' });
+      return;
+    }
 
     try {
       const res = await fetch(`${API}/predict_interaction`, {
@@ -265,7 +288,23 @@ export default function App() {
       }
 
     } catch (err) {
-      if (current()) setError(err.message || 'Interaction prediction failed');
+      if (current()) {
+        setError(err.message || 'Interaction prediction failed');
+        // Cross-mode guard: a food typed as a single chemical may be a
+        // whole food instead — offer one-click mode switch when it matches.
+        const msg = err.message || '';
+        if (mode === 'compound' && /pubchem/i.test(msg) && foodName) {
+          const checkId = runId;
+          fetch(`${API}/foods/whole/search?q=${encodeURIComponent(foodName)}`)
+            .then(r => (r.ok ? r.json() : { results: [] }))
+            .then(d => {
+              if (runRef.current === checkId && Array.isArray(d.results) && d.results.length > 0) {
+                setSuggestWhole({ query: foodName, matches: d.results.slice(0, 3) });
+              }
+            })
+            .catch(() => { /* autocomplete backend down — stay silent */ });
+        }
+      }
     } finally {
       if (current()) {
         busyRef.current = false;
@@ -289,15 +328,6 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-[#0A0D12] text-[#E2E8F0] overflow-x-hidden selection:bg-accent selection:text-white font-sans body-medium">
-      <SplashCursor
-        COLOR="#0D9488"
-        RAINBOW_MODE={false}
-        DENSITY_DISSIPATION={4.2}
-        VELOCITY_DISSIPATION={2.4}
-        SPLAT_RADIUS={0.16}
-        SPLAT_FORCE={4800}
-      />
-
       <div className="grain-overlay" aria-hidden="true" />
 
       <Header
@@ -385,7 +415,7 @@ export default function App() {
 
             {/* Interaction Query Panel */}
             <section className="w-full px-6 md:px-12 max-w-7xl mx-auto mb-14">
-              <div className="p-6 md:p-10 rounded-2xl bg-bg-surface border border-bg-border shadow-2xl relative overflow-hidden">
+              <TiltCard maxTilt={3} className="p-6 md:p-10 rounded-2xl bg-bg-surface border border-bg-border shadow-2xl relative overflow-hidden surface-3d">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-bg-border mb-8">
                   <div>
                     <span className="text-xs font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">
@@ -399,6 +429,28 @@ export default function App() {
                   <span className={`text-xs font-mono tracking-widest uppercase px-3 py-1.5 rounded-lg border ${busy ? 'text-minor border-minor/40 bg-minor/10' : 'text-stone border-bg-border bg-bg-elevated'}`}>
                     {busy ? '● INFERENCE ACTIVE' : '○ READY FOR INPUT'}
                   </span>
+                </div>
+
+                <div className="flex items-center gap-1 p-1 mb-8 w-fit rounded-xl bg-bg-elevated/70 border border-bg-border"
+                  role="group" aria-label="Analysis mode">
+                  {[
+                    { id: 'compound', label: simple ? 'Single chemical' : 'Compound mode' },
+                    { id: 'whole', label: simple ? 'Whole food' : 'Whole-food mode' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => { setMode(m.id); setError(''); setSuggestWhole(null); }}
+                      aria-pressed={mode === m.id}
+                      className={`px-4 py-2 rounded-lg text-xs font-sans transition-all btn-press cursor-pointer ${
+                        mode === m.id
+                          ? 'bg-accent/20 text-[#FAF8F5] border border-accent/40'
+                          : 'text-stone hover:text-[#FAF8F5] border border-transparent hover:bg-white/5'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
                 </div>
 
                 <form onSubmit={runAnalysis} className="space-y-6">
@@ -416,7 +468,19 @@ export default function App() {
                       <ArrowLeftRight size={17} />
                     </button>
 
-                    <CompoundInput kind="food" value={food} onChange={setFood} disabled={busy} simple={simple} />
+                    <CompoundInput
+                      kind="food"
+                      value={food}
+                      onChange={setFood}
+                      disabled={busy}
+                      simple={simple}
+                      suggestUrl={mode === 'whole' ? `${API}/foods/whole/search?q=` : undefined}
+                      sourceTag={mode === 'whole' ? 'Whole food' : undefined}
+                      placeholder={mode === 'whole' ? 'e.g. Grapefruit, Apple, Turmeric' : undefined}
+                      helper={mode === 'whole'
+                        ? (simple ? 'Type a whole food, not a chemical' : 'Whole-food database: 900+ mapped foods')
+                        : undefined}
+                    />
                   </div>
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-bg-border">
@@ -428,24 +492,37 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={busy || !drug.trim() || !food.trim()}
-                      className={`px-7 py-3.5 rounded-xl text-sm font-sans font-semibold tracking-wide transition-all duration-300 flex items-center justify-center space-x-3 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-lg ${busy ? 'bg-bg-elevated text-stone-light' : 'bg-accent hover:bg-accent-hover text-white shadow-accent/20 pulse-ring btn-press'}`}
+                      className={`w-full sm:w-auto px-8 py-4 rounded-xl text-base font-sans font-bold tracking-wide transition-all duration-300 flex items-center justify-center space-x-3 cursor-pointer border btn-press ${busy ? 'bg-bg-elevated text-stone-light border-bg-border' : 'bg-gradient-to-r from-[#2DD4BF] to-[#10B981] text-[#04211B] border-emerald-200/70 shadow-[0_8px_32px_rgba(16,185,129,0.5)] hover:from-[#5EEAD4] hover:to-[#34D399] hover:shadow-[0_8px_40px_rgba(16,185,129,0.65)] hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:shadow-none'}`}
                     >
-                      {busy ? <LoaderCircle size={17} className="animate-spin" /> : <FlaskConical size={17} />}
-                      <ShinyText
-                        text={busy ? (simple ? 'Checking…' : 'Computing Affinity…') : (simple ? 'Check this mix' : 'Run Interaction Analysis')}
-                        speed={3}
-                        color="#FAF8F5"
-                        shineColor="#A7F3D0"
-                        className="font-sans text-sm font-semibold tracking-wide"
-                      />
-                      {!busy && <ArrowRight size={16} />}
+                      {busy ? (
+                        <ThinkingOrb state="searching" size={20} theme="dark" aria-label="Analyzing compounds…" />
+                      ) : (
+                        <FlaskConical size={18} strokeWidth={2.5} />
+                      )}
+                      <span className="font-sans text-base font-bold tracking-wide">
+                        {busy ? (simple ? 'Checking…' : 'Computing Affinity…') : (simple ? 'Check this mix' : 'Run Interaction Analysis')}
+                      </span>
+                      {!busy && <ArrowRight size={18} strokeWidth={2.5} />}
                     </button>
                   </div>
                 </form>
 
-                <PresetBar onSelect={handlePresetSelect} disabled={busy} simple={simple} />
-              </div>
+                {mode === 'compound' && (
+                  <PresetBar onSelect={handlePresetSelect} disabled={busy} simple={simple} />
+                )}
+              </TiltCard>
             </section>
+
+            {mode === 'whole' && whole && (
+              <section className="w-full px-6 md:px-12 max-w-7xl mx-auto mb-14 animate-fade-in">
+                <WholeFoodPanel
+                  key={whole.id}
+                  drug={whole.drug}
+                  food={whole.food}
+                  simple={simple}
+                />
+              </section>
+            )}
 
             {error && (
               <section className="w-full px-6 md:px-12 max-w-7xl mx-auto mb-10 animate-fade-in">
@@ -456,10 +533,33 @@ export default function App() {
               </section>
             )}
 
+            {suggestWhole && (
+              <section className="w-full px-6 md:px-12 max-w-7xl mx-auto -mt-6 mb-10 animate-fade-in">
+                <div className="p-4 rounded-xl bg-safe/10 border border-safe/30 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex items-center space-x-3 text-sm font-sans text-stone-light flex-1">
+                    <Apple size={17} className="text-safe flex-shrink-0" />
+                    <span>
+                      ‘{suggestWhole.query}’ looks like a whole food
+                      ({suggestWhole.matches.join(', ')}) — not a single chemical.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setMode('whole'); setError(''); setSuggestWhole(null); }}
+                    className="px-4 py-2 rounded-lg bg-safe/20 hover:bg-safe/30 border border-safe/40 text-safe text-xs font-sans font-semibold transition-all btn-press cursor-pointer flex-shrink-0"
+                  >
+                    Switch to Whole-food mode
+                  </button>
+                </div>
+              </section>
+            )}
+
             {busy && (
               <section className="w-full px-6 md:px-12 max-w-7xl mx-auto mb-14">
                 <div className="p-10 rounded-2xl bg-bg-surface border border-accent/20 flex flex-col items-center justify-center text-center space-y-4">
-                  <LoaderCircle size={40} className="animate-spin text-accent" />
+                  <div className="flex items-center gap-2.5 py-2" role="status" aria-label="Synthesizing pairwise descriptors…">
+                    <ThinkingOrb state="weaving" size={64} theme="dark" aria-label="Synthesizing pairwise descriptors…" />
+                  </div>
                   <h3 className="card-title text-xl text-[#FAF8F5]">
                     {simple ? 'Checking your mix…' : 'Synthesizing pairwise descriptors…'}
                   </h3>
@@ -468,8 +568,8 @@ export default function App() {
                       ? 'Looking up both chemicals, comparing their chemistry, checking liver enzymes, and asking the AI model.'
                       : 'Querying PubChem & FooDB SMILES, computing 18 MOE topological metrics, evaluating 10 CYP450 vectors, and inferring XGBoost decision paths.'}
                   </p>
-                  <div className="w-full max-w-md h-1.5 bg-[#080C12] rounded-full overflow-hidden">
-                    <div className="h-full w-1/2 bg-accent rounded-full animate-pulse" />
+                  <div className="w-full max-w-md h-1.5 bg-[#080C12] rounded-full overflow-hidden loader-track">
+                    <div className="h-full w-2/5 bg-accent rounded-full loader-bar" />
                   </div>
                 </div>
               </section>
@@ -477,8 +577,31 @@ export default function App() {
 
             {result && !busy && (
               <section ref={resultsRef} className="w-full px-6 md:px-12 max-w-7xl mx-auto space-y-8 mb-20 animate-fade-in scroll-mt-24">
+                {/* Where the food compound lives */}
+                {Array.isArray(result.food?.found_in) && result.food.found_in.length > 0 && (
+                  <div className="px-5 py-3.5 rounded-2xl bg-bg-surface border border-bg-border surface-3d flex flex-wrap items-center gap-1.5 animate-rise-in">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-mono text-stone uppercase tracking-wider">
+                      <Apple size={13} className="text-safe" />
+                      This compound is found in these foods:
+                    </span>
+                    {result.food.found_in.map((f) => (
+                      <span key={f} className="px-2.5 py-0.5 rounded-full text-xs font-sans bg-safe/10 border border-safe/25 text-safe">
+                        {f}
+                      </span>
+                    ))}
+                    {result.food.foodb_url && (
+                      <a href={result.food.foodb_url} target="_blank" rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-mono text-accent-light hover:underline">
+                        all sources on FooDB
+                        <ExternalLink size={11} />
+                      </a>
+                    )}
+                  </div>
+                )}
+
                 {/* Interaction Banner */}
-                <div className={`p-6 md:p-8 rounded-2xl border ${classMeta.borderColor} ${classMeta.bgColor} flex flex-col md:flex-row md:items-center justify-between gap-6 animate-rise-in`}>
+                <div className="animate-rise-in">
+                <TiltCard maxTilt={2.5} className={`p-6 md:p-8 rounded-2xl border ${classMeta.borderColor} ${classMeta.bgColor} surface-3d flex flex-col md:flex-row md:items-center justify-between gap-6`}>
                   <div className="space-y-2">
                     <div className="text-xs font-mono tracking-widest text-stone uppercase flex items-center gap-2">
                       <ClassIcon size={15} style={{ color: classMeta.color }} />
@@ -498,6 +621,7 @@ export default function App() {
                       {result.drug?.query} × {result.food?.query}
                     </span>
                   </div>
+                </TiltCard>
                 </div>
 
                 <ResultActions
@@ -510,7 +634,8 @@ export default function App() {
 
                 {/* Primary Metrics Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                  <div className="lg:col-span-4 p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border flex flex-col items-center justify-between text-center interactive-card">
+                  <div className="lg:col-span-4 animate-rise-in" style={{ animationDelay: '60ms' }}>
+                  <TiltCard maxTilt={5} className="h-full p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d flex flex-col items-center justify-between text-center">
                     <div className="w-full text-left">
                       <span className="text-xs font-mono tracking-widest text-stone uppercase block mb-1">
                         {simple ? 'RISK SCORE' : 'HEURISTIC INDEX'}
@@ -525,9 +650,11 @@ export default function App() {
                     <p className="text-sm font-sans text-stone leading-relaxed">
                       {simple ? 'One number from 0 to 100 summing up the danger.' : 'Weighted model index derived from severity weights and class probabilities.'}
                     </p>
+                  </TiltCard>
                   </div>
 
-                  <div className="lg:col-span-4 p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border flex flex-col justify-between interactive-card">
+                  <div className="lg:col-span-4 animate-rise-in" style={{ animationDelay: '140ms' }}>
+                  <TiltCard maxTilt={5} className="h-full p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d flex flex-col justify-between">
                     <div>
                       <span className="text-xs font-mono tracking-widest text-stone uppercase block mb-1">
                         {simple ? 'HOW SURE IS THE AI?' : 'ENSEMBLE DISTRIBUTION'}
@@ -563,9 +690,11 @@ export default function App() {
                     <p className="mt-6 text-xs font-mono text-stone leading-relaxed">
                       {simple ? 'How confident the model is in each possible answer.' : 'Probabilities describe model decision certainty across 28 topological features.'}
                     </p>
+                  </TiltCard>
                   </div>
 
-                  <div className="lg:col-span-4 p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border flex flex-col justify-between interactive-card">
+                  <div className="lg:col-span-4 animate-rise-in" style={{ animationDelay: '220ms' }}>
+                  <TiltCard maxTilt={5} className="h-full p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">
@@ -580,8 +709,8 @@ export default function App() {
                         {simple ? 'What it means' : 'Clinical perspective'}
                       </h4>
                       {ai.status === 'loading' ? (
-                        <div className="py-8 flex items-center space-x-2 text-sm font-sans text-stone-light">
-                          <LoaderCircle size={15} className="animate-spin text-accent" />
+                        <div className="py-8 flex items-center space-x-3 text-sm font-sans text-stone-light">
+                          <ThinkingOrb state="composing" size={20} theme="dark" aria-label="Generating biochemical narrative…" />
                           <span>Generating biochemical narrative…</span>
                         </div>
                       ) : ai.status === 'ready' ? (
@@ -597,6 +726,7 @@ export default function App() {
                     <p className="mt-6 text-xs font-mono text-stone uppercase">
                       DO NOT RELY ON AI FOR PHARMACOTHERAPY DECISIONS.
                     </p>
+                  </TiltCard>
                   </div>
                 </div>
 
@@ -611,6 +741,14 @@ export default function App() {
                 {/* CYP450 competitive pathways (live model flags) */}
                 <CypMatrix drugName={result.drug?.query} foodName={result.food?.query} cyp={result.cyp} simple={simple} />
 
+                {/* Metabolic clearance pathway map */}
+                <PathwayDiagram
+                  drugName={result.drug?.query}
+                  foodName={result.food?.query}
+                  cyp={result.cyp}
+                  simple={simple}
+                />
+
                 {/* 3D Molecular Conformation Viewers */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <MoleculeViewer compound={result.drug} title="PHARMACEUTICAL DRUG LIGAND" kind="drug" />
@@ -618,7 +756,7 @@ export default function App() {
                 </div>
 
                 {/* Comparative descriptor telemetry */}
-                <MolecularTelemetry drugName={result.drug?.query} foodName={result.food?.query} simple={simple} />
+                <MolecularTelemetry drugName={result.drug?.query} foodName={result.food?.query} simple={simple} similarity={result.similarity} />
 
                 {/* SHAP attribution */}
                 <ShapAnalysis

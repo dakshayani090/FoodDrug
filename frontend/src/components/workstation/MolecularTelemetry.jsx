@@ -1,4 +1,4 @@
-import { Scale, Check, AlertTriangle } from 'lucide-react';
+import { Scale, Check, AlertTriangle, Dna } from 'lucide-react';
 
 // Common descriptor approximations for chemical insight
 const MOLECULE_PROPS = {
@@ -12,9 +12,11 @@ const MOLECULE_PROPS = {
   'Ascorbic acid': { mw: 176.12, logp: -1.9, hbd: 4, hba: 6, tpsa: 107.0, rotb: 2 }
 };
 
-export default function MolecularTelemetry({ drugName, foodName, simple }) {
+export default function MolecularTelemetry({ drugName, foodName, simple, similarity }) {
   const drugData = MOLECULE_PROPS[drugName] || { mw: 320.4, logp: 2.5, hbd: 2, hba: 4, tpsa: 68.0, rotb: 4 };
   const foodData = MOLECULE_PROPS[foodName] || { mw: 280.2, logp: 1.8, hbd: 3, hba: 5, tpsa: 75.0, rotb: 3 };
+  const tani = Number.isFinite(similarity?.tanimoto) ? similarity.tanimoto : null;
+  const pct = tani === null ? null : (tani * 100).toFixed(1);
 
   const metrics = [
     {
@@ -65,7 +67,7 @@ export default function MolecularTelemetry({ drugName, foodName, simple }) {
   ];
 
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border">
+    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
         <div>
           <div className="text-xs font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">
@@ -80,6 +82,28 @@ export default function MolecularTelemetry({ drugName, foodName, simple }) {
           LIPINSKI RULE OF 5
         </span>
       </div>
+
+      {tani !== null && (
+        <div className="mb-8 p-4 rounded-xl bg-[#080B10] border border-white/5 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <Dna size={15} className="text-accent" />
+            <span className="text-xs font-mono tracking-widest text-stone uppercase">
+              {simple ? 'HOW ALIKE ARE THEY?' : 'STRUCTURAL SIMILARITY'}
+            </span>
+          </div>
+          <div className="flex-1 h-2.5 bg-bg-elevated rounded-full overflow-hidden" role="progressbar"
+            aria-valuenow={Number(pct)} aria-valuemin={0} aria-valuemax={100}
+            aria-label={`Structural similarity ${pct}%`}>
+            <div className="h-full rounded-full bg-accent transition-all duration-700" style={{ width: `${pct}%` }} />
+          </div>
+          <div className="flex-shrink-0 text-right">
+            <code className="text-sm font-mono font-semibold text-[#FAF8F5]">{pct}%</code>
+            <span className="block text-[11px] font-sans text-stone-light">
+              {similarity.band || (simple ? 'shape overlap score' : 'Morgan fingerprint Tanimoto')}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">

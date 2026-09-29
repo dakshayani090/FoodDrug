@@ -21,7 +21,7 @@ async function request(url, { signal, timeout = 10000, ...options } = {}) {
   }
 }
 
-export default function CompoundInput({ kind, value, onChange, disabled, simple }) {
+export default function CompoundInput({ kind, value, onChange, disabled, simple, suggestUrl, sourceTag, placeholder, helper }) {
   const id = useId();
   const [suggestions, setSuggestions] = useState([]);
   const [lookupError, setLookupError] = useState(false);
@@ -48,12 +48,12 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple 
     const timer = setTimeout(async () => {
       const query = encodeURIComponent(value.trim());
       const url = kind === 'drug'
-        ? `https://pubchem.ncbi.nlm.nih.gov/rest/autocomplete/compound/${query}/json?limit=8`
-        : `${API}/foods/search?q=${query}`;
+        ? `${API}/drugs/search?q=${query}`
+        : (suggestUrl ? `${suggestUrl}${query}` : `${API}/foods/search?q=${query}`);
 
       try {
         const data = await request(url, { signal: controller.signal });
-        const items = kind === 'drug' ? data.dictionary_terms?.compound : data.results;
+        const items = data.results;
 
         if (active) {
           setSuggestions(
@@ -72,7 +72,7 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [kind, value, disabled]);
+  }, [kind, value, disabled, suggestUrl]);
 
   useEffect(() => {
     function onDocClick(e) {
@@ -132,7 +132,7 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple 
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={kind === 'drug' ? 'e.g. Warfarin, Simvastatin, Metformin' : 'e.g. Phytonadione, Naringin, Berberine'}
+          placeholder={placeholder || (kind === 'drug' ? 'e.g. Warfarin, Simvastatin, Metformin' : 'e.g. Phytonadione, Naringin, Berberine')}
           maxLength={100}
           required
           disabled={disabled}
@@ -161,7 +161,7 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple 
               >
                 <span className="font-medium truncate mr-2">{item}</span>
                 <span className="text-[10px] font-mono tracking-wider text-stone uppercase flex-shrink-0">
-                  {kind === 'drug' ? 'PubChem' : 'FooDB'}
+                  {kind === 'drug' ? 'Local' : (sourceTag || 'FooDB')}
                 </span>
               </button>
             ))
@@ -171,9 +171,9 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple 
 
       <div className="mt-1.5 flex items-center justify-between text-xs font-mono text-stone">
         <span>
-          {kind === 'drug'
+          {helper || (kind === 'drug'
             ? (simple ? 'Type any medicine name' : 'NCBI PubChem verified SMILES')
-            : (simple ? 'A food chemical, not a whole meal' : 'FoodB chemical compound, not whole food')}
+            : (simple ? 'A food chemical, not a whole meal' : 'FoodB chemical compound, not whole food'))}
         </span>
       </div>
     </div>

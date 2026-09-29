@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { HelpCircle, Plus, Minus } from 'lucide-react';
+import ScrollFloat from '../reactbits/ScrollFloat';
 
 const FAQS = [
   {
@@ -29,16 +30,19 @@ export default function FaqSection() {
 
   return (
     <section className="w-full px-6 md:px-12 max-w-7xl mx-auto pb-24">
-      <div className="p-6 md:p-10 rounded-2xl bg-bg-surface border border-bg-border">
+      <div className="p-6 md:p-10 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
         <div className="flex items-center gap-2 mb-2">
           <HelpCircle size={15} className="text-accent" />
           <span className="text-xs font-mono tracking-widest text-accent uppercase">
             INTERACTIVE FIELD GUIDE
           </span>
         </div>
-        <h2 className="card-title text-2xl sm:text-3xl text-[#FAF8F5] mb-2">
+        <ScrollFloat
+          containerClassName="card-title text-2xl sm:text-3xl mb-2"
+          textClassName="editorial text-[#FAF8F5] text-left"
+        >
           Understand every result in seconds.
-        </h2>
+        </ScrollFloat>
         <p className="text-[0.95rem] font-sans text-stone-light max-w-2xl mb-8 leading-relaxed">
           Tap any question to expand a plain-language explanation. Built for students, demo judges, and curious clinicians.
         </p>
