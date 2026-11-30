@@ -5,8 +5,12 @@ from PyBioMed.PyMolecule import moe
 from PyBioMed.PyInteraction import PyInteraction
 from rdkit import Chem
 from rdkit import RDLogger
+from rdkit.Chem import AllChem
 
 RDLogger.DisableLog('rdApp.*')
+
+FP_BITS = 512
+FP_RADIUS = 2
 
 FEATURE_18 = [
     'MTPSA+MTPSA', 'MRVSA9', 'MRVSA8', 'MRVSA0', 'MRVSA2',
@@ -71,3 +75,21 @@ def _combine(d, f):
 
 def pairwise_from_cached(drug_moe, food_moe):
     return _combine(drug_moe, food_moe)
+
+
+def morgan_fp(smiles, nBits=FP_BITS):
+    """ECFP-style Morgan fingerprint as a float bit vector.
+
+    Returns None when the SMILES cannot be parsed. Bit order matches
+    RDKit's GetMorganFingerprintAsBitVect (radius=2) and must stay in
+    sync between training and inference.
+    """
+    try:
+        mol = Chem.MolFromSmiles(str(smiles))
+        if mol is None:
+            return None
+        bv = AllChem.GetMorganFingerprintAsBitVect(
+            mol, FP_RADIUS, nBits=nBits)
+        return [float(b) for b in bv]
+    except Exception:
+        return None

@@ -1,7 +1,7 @@
 import { ALargeSmall, CaseSensitive, Type } from 'lucide-react';
 
 const SIZES = [
-  { id: 'compact', label: 'Compact', icon: CaseSensitive, hint: '14.5px' },
+  { id: 'compact', label: 'Compact', icon: CaseSensitive, hint: '15px' },
   { id: 'medium', label: 'Medium', icon: Type, hint: '16px' },
   { id: 'comfortable', label: 'Large', icon: ALargeSmall, hint: '17.5px' },
 ];
@@ -9,7 +9,7 @@ const SIZES = [
 export default function TextSizeControl({ value, onChange }) {
   return (
     <div
-      className="inline-flex items-center gap-1 p-1 rounded-xl bg-bg-elevated/70 border border-bg-border"
+      className="inline-flex items-center gap-1 rounded-lg border border-bg-border bg-bg-surface p-1"
       role="group"
       aria-label="Text size"
       title="Adjust interface text size"
@@ -23,10 +23,10 @@ export default function TextSizeControl({ value, onChange }) {
             onClick={() => onChange(id)}
             aria-pressed={active}
             title={`${label} (${hint})`}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-sans transition-all btn-press cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               active
-                ? 'bg-accent/20 text-[#FAF8F5] border border-accent/40'
-                : 'text-stone hover:text-[#FAF8F5] border border-transparent hover:bg-white/5'
+                ? 'border-accent/40 bg-accent/15 text-ink'
+                : 'border-transparent text-stone hover:bg-white/5 hover:text-ink'
             }`}
           >
             <Icon size={14} />

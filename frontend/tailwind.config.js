@@ -1,50 +1,153 @@
 /** @type {import('tailwindcss').Config} */
+
+// Agreed palette: deep navy, slate, muted teal (#19A7A0), warm brass (#C5A46D).
+// Classification colors stay exact:
+//   Negative / Class 0  #E5566B (red)
+//   Positive / Class 1  #10B981 (green)
+//   Non-significant / 2 #9AA3B2 (gray)
+const accent = {
+  50: '#ECFBFA',
+  100: '#D2F4F2',
+  200: '#B7E8E5',
+  300: '#7AD6D1',
+  400: '#3FC3BB',
+  500: '#19A7A0',
+  600: '#13827D',
+  700: '#0F6864',
+  800: '#0C5250',
+  900: '#0A4140',
+  950: '#062927',
+};
+
+const brass = {
+  50: '#FBF7EF',
+  100: '#F3EAD8',
+  200: '#E8D9BC',
+  300: '#D8BE92',
+  400: '#C5A46D',
+  500: '#AE8B52',
+  600: '#8F7040',
+  700: '#6F5732',
+  800: '#4F3E24',
+  900: '#332818',
+  950: '#1F190F',
+};
+
+const negative = {
+  50: '#FDF1F3',
+  100: '#FBDDE2',
+  200: '#F6B7C1',
+  300: '#F08D9C',
+  400: '#EA7183',
+  500: '#E5566B',
+  600: '#CF3F55',
+  700: '#A92F43',
+  800: '#7C2232',
+  900: '#521722',
+  950: '#2E0D14',
+};
+
+const positive = {
+  50: '#ECFDF5',
+  100: '#D1FAE5',
+  200: '#A7F3D0',
+  300: '#6EE7B7',
+  400: '#34D399',
+  500: '#10B981',
+  600: '#059669',
+  700: '#047857',
+  800: '#065F46',
+  900: '#064E3B',
+  950: '#022C22',
+};
+
+const slateScale = {
+  50: '#F8FAFC',
+  100: '#F1F5F9',
+  200: '#E2E8F0',
+  300: '#CBD5E1',
+  400: '#94A3B8',
+  500: '#64748B',
+  600: '#475569',
+  700: '#334155',
+  800: '#1E293B',
+  900: '#0F172A',
+  950: '#080E1A',
+};
+
 export default {
   content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
+    './index.html',
+    './src/**/*.{js,ts,jsx,tsx}',
   ],
   theme: {
     extend: {
       colors: {
         bg: {
-          DEFAULT: '#0A0D12',
-          surface: '#111620',
-          elevated: '#161D2B',
-          border: 'rgba(255, 255, 255, 0.08)',
+          DEFAULT: '#0A1020',
+          surface: '#0F1728',
+          elevated: '#152034',
+          subtle: '#0C1424',
+          border: 'rgba(148, 163, 184, 0.16)',
+        },
+        ink: {
+          DEFAULT: '#E7EDF5',
+          muted: '#A9B6C7',
+          faint: '#7C8A9E',
         },
         accent: {
-          DEFAULT: '#0D9488', // Clinical teal / bio-emerald
-          light: '#14B8A6',
-          hover: '#0F766E',
-          muted: 'rgba(13, 148, 136, 0.15)',
+          DEFAULT: accent[500],
+          light: accent[300],
+          hover: accent[600],
+          dark: accent[700],
+          muted: 'rgba(25, 167, 160, 0.14)',
+          border: 'rgba(25, 167, 160, 0.38)',
+          ...accent,
+        },
+        brass: {
+          DEFAULT: brass[400],
+          light: brass[300],
+          hover: brass[500],
+          dark: brass[600],
+          muted: 'rgba(197, 164, 109, 0.14)',
+          border: 'rgba(197, 164, 109, 0.38)',
+          ...brass,
         },
         danger: {
-          DEFAULT: '#E5566B', // Class 0 Major / Adverse interaction
-          muted: 'rgba(229, 86, 107, 0.15)',
+          DEFAULT: negative[500],
+          light: negative[300],
+          muted: negative[500] + '24',
+          border: 'rgba(229, 86, 107, 0.38)',
+          ...negative,
         },
         safe: {
-          DEFAULT: '#10B981', // Class 1 Neutral / No adverse interaction
-          muted: 'rgba(16, 185, 129, 0.15)',
+          DEFAULT: positive[500],
+          light: positive[300],
+          muted: positive[500] + '24',
+          border: 'rgba(16, 185, 129, 0.38)',
+          ...positive,
         },
         minor: {
-          DEFAULT: '#F59E0B', // Class 2 Minor / Moderate interaction
-          muted: 'rgba(245, 158, 11, 0.15)',
+          DEFAULT: brass[400],
+          light: brass[300],
+          muted: 'rgba(197, 164, 109, 0.14)',
+          ...brass,
         },
         stone: {
-          DEFAULT: '#7A8494',
-          light: '#A0ABC0',
-          dark: '#4A5568',
+          DEFAULT: '#8A97A8',
+          light: '#B6C1CF',
+          dark: '#5A6778',
+          ...slateScale,
         },
       },
       fontFamily: {
-        serif: ['"Instrument Serif"', 'Georgia', 'serif'],
-        display: ['"Space Grotesk"', '"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
-        sans: ['Inter', '"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        sans: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        serif: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Geist', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       letterSpacing: {
-        editorial: '0.22em',
+        editorial: '0.16em',
       },
     },
   },

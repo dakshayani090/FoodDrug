@@ -1,46 +1,41 @@
-import ScrollVelocity from '../reactbits/ScrollVelocity';
-import ScrollFloat from '../reactbits/ScrollFloat';
+const SOURCES = [
+  { name: 'PubChem', detail: 'Chemical and structure records' },
+  { name: 'FooDB', detail: 'Food metabolome and constituents' },
+  { name: 'DrugBank', detail: 'Pharmacokinetics and targets' },
+  { name: 'NCBI E-utilities', detail: 'Literature and taxonomy' },
+  { name: 'RDKit', detail: '3D conformation and force fields' },
+  { name: 'CYP450 panel', detail: '1A2 · 2C9 · 2C19 · 2D6 · 3A4' },
+  { name: 'SHAP', detail: 'Shapley attribution matrix' },
+  { name: 'FDA FAERS', detail: 'Adverse event signal archive' },
+];
 
 export default function OntologyMarquee() {
-  const line1 = (
-    <span className="text-xl sm:text-2xl md:text-3xl font-serif text-stone-light/80 tracking-wide">
-      PUBCHEM REPOSITORY &nbsp;·&nbsp; FooDB METABOLOME &nbsp;·&nbsp; DRUGBANK CLINICAL ARCHIVE &nbsp;·&nbsp; NCBI E-UTILITIES &nbsp;·&nbsp;
-    </span>
-  );
-
-  const line2 = (
-    <span className="text-xl sm:text-2xl md:text-3xl font-serif text-stone/75 tracking-wide">
-      RDKIT 3D CONFORMATION &nbsp;·&nbsp; CYP450 ISOENZYMES &nbsp;·&nbsp; SHAPLEY ATTRIBUTION MATRIX &nbsp;·&nbsp; FDA MEDWATCH &nbsp;·&nbsp;
-    </span>
-  );
-
   return (
-    <section className="w-full py-24 border-t border-bg-border bg-[#080B10] overflow-hidden">
-      <div className="max-w-7xl mx-auto px-6 md:px-12 mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <span className="text-[11px] font-mono tracking-editorial text-accent uppercase font-medium block">
-            [ VALIDATED DATA SOURCES ]
-          </span>
-          <ScrollFloat
-            containerClassName="text-2xl sm:text-3xl mt-2"
-            textClassName="editorial font-serif font-normal text-[#FAF8F5] text-left"
-          >
-            Integrated chemical taxonomies & metabolomes.
-          </ScrollFloat>
+    <section className="w-full border-t border-bg-border bg-bg-subtle">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:px-8">
+        <div className="mb-6 max-w-2xl">
+          <p className="font-mono text-xs font-medium uppercase tracking-editorial text-accent">
+            Validated data sources
+          </p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+            Integrated chemical taxonomies and metabolomes
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+            Every prediction resolves structures against established public repositories before the
+            model runs.
+          </p>
         </div>
-        <div className="text-[11px] font-mono tracking-widest text-stone uppercase">
-          KINETIC VELOCITY STREAM
-        </div>
-      </div>
 
-      <div className="py-6 border-y border-white/5">
-        <ScrollVelocity
-          texts={[line1, line2]}
-          velocity={38}
-          damping={45}
-          stiffness={300}
-          numCopies={4}
-        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {SOURCES.map((source) => (
+            <div key={source.name} className="rounded-lg border border-bg-border bg-bg-surface p-4">
+              <div className="font-mono text-xs font-semibold uppercase tracking-wide text-ink">
+                {source.name}
+              </div>
+              <div className="mt-1 text-xs leading-relaxed text-stone">{source.detail}</div>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

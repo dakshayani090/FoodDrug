@@ -1,97 +1,88 @@
-import ScrollStack, { ScrollStackItem } from '../reactbits/ScrollStack';
-import ScrollFloat from '../reactbits/ScrollFloat';
+import { Card, Badge } from '../ui';
 
 export default function PipelineSection() {
   const steps = [
     {
       number: '01',
-      title: 'Physicochemical Featurization',
-      subtitle: '28-DIMENSIONAL MOLECULAR ENCODING',
+      title: 'Physicochemical featurization',
+      subtitle: '28-dimensional molecular encoding',
       description:
         'Resolving 2D SMILES strings into 18 pairwise MOE topological descriptors alongside 10 CYP450 enzyme substrate and inhibition flags (1A2, 2C9, 2C19, 2D6, 3A4).',
       detail:
-        'Calculates logP, molar refractivity, topological polar surface area (TPSA), and hydrogen-bond donor/acceptor equilibria for both entities.'
+        'Calculates logP, molar refractivity, topological polar surface area (TPSA), and hydrogen-bond donor/acceptor equilibria for both entities.',
     },
     {
       number: '02',
-      title: 'XGBoost Multiclass Inference',
-      subtitle: 'GRADIENT-BOOSTED PAIRWISE ENSEMBLE',
+      title: 'XGBoost multiclass inference',
+      subtitle: 'Gradient-boosted pairwise ensemble',
       description:
         'Executing pairwise gradient-boosted decision trees trained on biomedical interaction datasets to assign probability distributions across Negative/CYP-conflict (Class 0), Positive non-CYP interaction (Class 1), and Non-significant (Class 2).',
       detail:
-        'Calibrated against curated pharmacovigilance benchmarks with cross-entropy loss and non-linear feature interaction capture.'
+        'Calibrated against curated pharmacovigilance benchmarks with cross-entropy loss and non-linear feature interaction capture.',
     },
     {
       number: '03',
-      title: 'Local SHAP & 3D Conformation',
-      subtitle: 'EXPLAINABLE MECHANISTIC ATTRIBUTION',
+      title: 'Local SHAP and 3D conformation',
+      subtitle: 'Explainable mechanistic attribution',
       description:
         'Decomposing predictions into exact Shapley feature attributions to reveal which chemical substructures drive the classification, paired with real-time 3D force-field minimized conformations.',
       detail:
-        'Transparent computational biology that empowers clinicians and pharmacologists to inspect the underlying chemistry behind each output.'
-    }
+        'Transparent computational biology that lets clinicians and pharmacologists inspect the chemistry behind each output.',
+    },
   ];
 
   return (
-    <section id="pipeline" className="w-full py-28 md:py-36 px-6 md:px-12 max-w-7xl mx-auto border-t border-bg-border">
-      <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
-        <div className="space-y-3">
-          <span className="text-[11px] font-mono tracking-editorial text-accent uppercase font-medium block">
-            [ ARCHITECTURE — THE COMPUTATIONAL ENGINE ]
-          </span>
-          <ScrollFloat
-            containerClassName="text-3xl sm:text-4xl md:text-5xl mt-0"
-            textClassName="editorial font-serif font-normal text-[#FAF8F5] text-left"
-          >
-            Three layers of molecular intelligence.
-          </ScrollFloat>
-        </div>
-        <p className="text-xs font-mono tracking-widest text-stone uppercase max-w-xs leading-relaxed">
-          SCROLL TO INSPECT THE FEATURIZATION, INFERENCE, AND EXPLANABILITY PIPELINE.
+    <section id="pipeline" className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 md:px-8 md:py-16">
+      <div className="mb-8 max-w-3xl">
+        <p className="font-mono text-xs font-medium uppercase tracking-editorial text-accent">
+          Method · the computational engine
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+          Three layers of molecular intelligence
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+          Every verdict follows the same path: encode both structures, score the pair with the
+          gradient-boosted ensemble, then expose the attribution and the 3D conformation for review.
         </p>
       </div>
 
-      <ScrollStack
-        itemDistance={36}
-        itemScale={0.035}
-        itemStackDistance={22}
-        baseScale={0.93}
-        stackPosition="20%"
-        scaleEndPosition="10%"
-        useWindowScroll={true}
-      >
-        {steps.map((step, idx) => (
-          <ScrollStackItem
-            key={idx}
-            itemClassName="bg-[#111622] text-[#FAF8F5] border border-white/10"
-          >
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-8 h-full">
-              {/* Step Number & Subtitle */}
-              <div className="space-y-4 md:w-1/3">
-                <div className="text-4xl sm:text-5xl md:text-6xl font-serif text-accent font-normal leading-none">
+      <div className="space-y-4">
+        {steps.map((step) => (
+          <Card key={step.number} as="article" className="p-5 sm:p-7">
+            <div className="flex flex-col gap-5 md:flex-row md:items-start">
+              <div className="flex flex-shrink-0 items-center gap-4 md:w-48 md:flex-col md:items-start">
+                <span className="font-mono text-4xl font-semibold leading-none text-accent">
                   {step.number}
-                </div>
-                <div className="text-[11px] font-mono tracking-widest text-stone-light uppercase">
+                </span>
+                <Badge tone="neutral" className="md:mt-1">
                   {step.subtitle}
-                </div>
+                </Badge>
               </div>
 
-              {/* Step Description & Technical Note */}
-              <div className="space-y-4 md:w-2/3 max-w-xl">
-                <h3 className="text-2xl sm:text-3xl font-serif text-[#FAF8F5] font-normal">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
                   {step.title}
-                </h3>
-                <p className="text-base sm:text-lg text-stone-light font-light leading-relaxed">
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
                   {step.description}
                 </p>
-                <div className="pt-4 border-t border-white/10 text-xs font-mono tracking-wide text-stone leading-normal">
+                <p className="mt-4 border-t border-bg-border pt-3 font-mono text-xs leading-relaxed text-stone">
                   {step.detail}
-                </div>
+                </p>
               </div>
             </div>
-          </ScrollStackItem>
+          </Card>
         ))}
-      </ScrollStack>
+      </div>
+
+      <div className="mt-6 rounded-xl border border-brass/25 bg-brass/5 p-5">
+        <p className="font-mono text-xs uppercase tracking-wide text-brass">Scope</p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+          This is a research and education tool. It does not model individual genetics, organ
+          function, full medication lists, or real-world dosing. Use the report to generate
+          hypotheses and discuss them with a licensed clinician or pharmacist.
+        </p>
+      </div>
     </section>
   );
 }

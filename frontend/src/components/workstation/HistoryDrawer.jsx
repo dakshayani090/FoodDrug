@@ -1,54 +1,52 @@
 import { History, Trash2, ArrowRight, FlaskConical } from 'lucide-react';
+import { Button, Card } from '../ui';
 
-export default function HistoryDrawer({ history, onSelect, onClear, onNewAnalysis, simple }) {
+export default function HistoryDrawer({ history, onSelect, onClear, onNewAnalysis }) {
   return (
-    <section className="p-6 md:p-10 rounded-2xl bg-bg-surface border border-bg-border surface-3d max-w-5xl mx-auto">
-      <div className="flex items-center justify-between pb-6 border-b border-bg-border mb-6">
+    <Card as="section" className="mx-auto max-w-5xl p-5 sm:p-8">
+      <div className="mb-6 flex flex-col gap-4 border-b border-bg-border pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="text-[10px] font-mono tracking-widest text-stone uppercase flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-stone">
             <History size={13} className="text-accent" />
-            {simple ? 'YOUR PAST CHECKS' : 'SESSION AUDIT TRAIL'}
+            Session audit trail
           </div>
-          <h2 className="text-2xl sm:text-3xl font-serif text-[#FAF8F5] mt-1 font-normal">
-            {simple ? 'What you have checked' : 'Interaction analysis history'}
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+            Interaction analysis history
           </h2>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <button
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             type="button"
+            variant="danger"
+            size="sm"
             onClick={onClear}
             disabled={!history.length}
-            className="px-3.5 py-2 border border-white/10 hover:border-danger/40 text-stone-light hover:text-danger rounded-lg text-xs font-mono transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
           >
             <Trash2 size={13} />
-            <span>Clear Log</span>
-          </button>
-          <button
-            type="button"
-            onClick={onNewAnalysis}
-            className="px-4 py-2 bg-accent hover:bg-accent-hover text-white rounded-lg text-xs font-mono transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
+            Clear log
+          </Button>
+          <Button type="button" variant="primary" size="sm" onClick={onNewAnalysis}>
             <FlaskConical size={13} />
-            <span>New Run</span>
-          </button>
+            New run
+          </Button>
         </div>
       </div>
 
-      <p className="text-xs font-sans text-stone-light mb-6">
-        Retaining up to 25 pairwise executions within this browser session. Refreshing will clear in-memory caches.
+      <p className="mb-6 text-sm text-ink-muted">
+        Up to 25 pairwise executions are saved in this browser. Select a previous run to reopen its report.
       </p>
 
       {!history.length ? (
-        <div className="p-12 text-center border border-dashed border-bg-border rounded-xl">
-          <History size={32} className="mx-auto text-stone mb-3 opacity-50" />
-          <h4 className="text-lg font-serif text-[#FAF8F5]">No evaluations recorded yet</h4>
-          <p className="text-xs font-mono text-stone mt-1">
-            Execute a pharmaceutical-dietary pairing to establish session records.
+        <div className="rounded-lg border border-dashed border-bg-border p-10 text-center">
+          <History size={30} className="mx-auto mb-3 text-stone opacity-60" />
+          <h4 className="text-lg font-medium text-ink">No evaluations recorded yet</h4>
+          <p className="mt-1 font-mono text-xs text-stone">
+            Run a pharmaceutical–dietary pairing to establish session records.
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-white/5 border border-bg-border rounded-xl overflow-hidden bg-bg-elevated/40">
+        <div className="divide-y divide-white/5 overflow-hidden rounded-lg border border-bg-border bg-bg-subtle">
           {history.map((item) => {
             const cls = item.result.interaction?.combined_class;
             const label = item.result.interaction?.class_label || `Class ${cls}`;
@@ -58,32 +56,32 @@ export default function HistoryDrawer({ history, onSelect, onClear, onNewAnalysi
                 key={item.id}
                 type="button"
                 onClick={() => onSelect(item)}
-                className="w-full p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/5 transition-colors text-left cursor-pointer group"
+                className="group flex w-full flex-col justify-between gap-3 p-4 text-left transition-colors hover:bg-white/5 cursor-pointer sm:flex-row sm:items-center"
               >
                 <div>
-                  <span className="text-[10px] font-mono text-stone-dark block mb-1">
+                  <span className="mb-1 block font-mono text-[11px] text-stone-dark">
                     {item.time}
                   </span>
-                  <span className="text-base font-serif font-medium text-[#FAF8F5] group-hover:text-accent-light transition-colors">
-                    {item.result.drug?.query} <span className="text-stone font-sans text-xs">×</span> {item.result.food?.query}
+                  <span className="text-base font-medium text-ink transition-colors group-hover:text-accent-light">
+                    {item.result.drug?.query} <span className="text-xs text-stone">×</span> {item.result.food?.query}
                   </span>
                 </div>
 
-                <div className="flex items-center space-x-4">
-                  <span className={`text-[10px] font-mono uppercase px-2.5 py-1 rounded border ${
-                    cls === 0 ? 'border-danger/30 text-danger bg-danger/10' :
-                    cls === 1 ? 'border-safe/30 text-safe bg-safe/10' :
-                    'border-white/15 text-stone-light bg-white/5'
+                <div className="flex items-center gap-3">
+                  <span className={`rounded border px-2.5 py-1 font-mono text-[11px] uppercase ${
+                    cls === 0 ? 'border-danger/30 bg-danger/10 text-danger' :
+                    cls === 1 ? 'border-safe/30 bg-safe/10 text-safe' :
+                    'border-white/15 bg-white/5 text-stone-light'
                   }`}>
                     {label}
                   </span>
-                  <ArrowRight size={16} className="text-stone group-hover:text-white transition-transform group-hover:translate-x-1" />
+                  <ArrowRight size={16} className="text-stone transition-colors group-hover:text-ink" />
                 </div>
               </button>
             );
           })}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

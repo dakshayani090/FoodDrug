@@ -3,13 +3,16 @@ import {
   ArrowLeftRight, Copy, Check, Download, Printer, RotateCcw, Share2,
 } from 'lucide-react';
 
-export default function ResultActions({ drug, food, result, onSwap, onReset }) {
+export default function ResultActions({ drug, food, result, report, exportData, mode, onSwap, onReset }) {
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
 
   const interaction = result?.interaction;
 
+  // `report` lets a caller supply its own summary text (whole-food mode);
+  // otherwise the pairwise report is built from the compound result.
   function buildReport() {
+    if (report) return report;
     const lines = [
       `Food_DrugAI Interaction Report — ${new Date().toLocaleString()}`,
       `Pairing: ${drug} x ${food}`,
@@ -45,7 +48,8 @@ export default function ResultActions({ drug, food, result, onSwap, onReset }) {
   }
 
   function downloadJSON() {
-    const blob = new Blob([JSON.stringify({ drug, food, exportedAt: new Date().toISOString(), result }, null, 2)], {
+    const payload = exportData ?? { drug, food, exportedAt: new Date().toISOString(), result };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
@@ -59,22 +63,25 @@ export default function ResultActions({ drug, food, result, onSwap, onReset }) {
   }
 
   function shareLink() {
-    const url = `${window.location.origin}${window.location.pathname}?drug=${encodeURIComponent(drug)}&food=${encodeURIComponent(food)}`;
+    const base = `${window.location.origin}${window.location.pathname}?drug=${encodeURIComponent(drug)}&food=${encodeURIComponent(food)}`;
+    const url = mode ? `${base}&mode=${encodeURIComponent(mode)}` : base;
     navigator.clipboard?.writeText(url).catch(() => {});
     setShared(true);
     setTimeout(() => setShared(false), 1800);
   }
 
   const btn =
-    'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/10 text-stone-light hover:text-white hover:border-accent/50 hover:bg-accent/10 text-xs font-sans transition-all btn-press cursor-pointer';
+    'inline-flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-surface px-3 py-2 text-xs font-medium text-stone-light transition-colors hover:border-accent/50 hover:bg-accent/10 hover:text-ink btn-press cursor-pointer';
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={onSwap} className={btn} title="Swap drug and food inputs">
-        <ArrowLeftRight size={14} />
-        Swap
-      </button>
-      <button type="button" onClick={copyReport} className={btn} title="Copy a plain-text clinical summary">
+      {onSwap && (
+        <button type="button" onClick={onSwap} className={btn} title="Swap drug and food inputs">
+          <ArrowLeftRight size={14} />
+          Swap
+        </button>
+      )}
+      <button type="button" onClick={copyReport} className={btn} title="Copy a plain-text research summary">
         {copied ? <Check size={14} className="text-safe" /> : <Copy size={14} />}
         {copied ? 'Copied!' : 'Copy report'}
       </button>
@@ -90,10 +97,12 @@ export default function ResultActions({ drug, food, result, onSwap, onReset }) {
         <Printer size={14} />
         Print
       </button>
-      <button type="button" onClick={onReset} className={btn} title="Clear and start a new analysis (Esc)">
-        <RotateCcw size={14} />
-        Reset
-      </button>
+      {onReset && (
+        <button type="button" onClick={onReset} className={btn} title="Clear and start a new analysis (Esc)">
+          <RotateCcw size={14} />
+          Reset
+        </button>
+      )}
     </div>
   );
 }

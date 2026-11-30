@@ -23,22 +23,22 @@ export default function SessionStats({ history }) {
   const rows = [
     { cls: 0, label: 'Negative', color: '#E5566B', icon: TriangleAlert, n: stats.counts[0] },
     { cls: 1, label: 'Positive', color: '#10B981', icon: CircleCheck, n: stats.counts[1] },
-    { cls: 2, label: 'Non-sign.', color: '#9AA3B2', icon: FlaskConical, n: stats.counts[2] },
+    { cls: 2, label: 'Non-significant', color: '#9AA3B2', icon: FlaskConical, n: stats.counts[2] },
   ];
 
   return (
-    <div className="flex items-center gap-4 px-4 py-2.5 rounded-xl bg-bg-elevated/60 border border-bg-border">
-      <span className="flex items-center gap-1.5 text-xs font-mono text-stone uppercase tracking-wider">
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-bg-border bg-bg-surface px-3 py-2">
+      <span className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-stone">
         <BarChart3 size={14} className="text-accent" />
         Session
       </span>
-      <span className="text-sm font-sans text-[#FAF8F5] font-semibold">{stats.total} runs</span>
+      <span className="text-sm font-semibold text-ink">{stats.total} runs</span>
       {stats.avgRisk != null && (
-        <span className="text-xs font-mono text-stone-light hidden sm:inline">
+        <span className="hidden font-mono text-xs text-stone-light sm:inline">
           avg risk {stats.avgRisk.toFixed(1)}
         </span>
       )}
-      <div className="hidden md:flex items-end gap-1.5 ml-1" title="Outcome mix this session">
+      <div className="hidden items-end gap-1.5 md:flex" title="Outcome mix this session">
         {rows.map(({ cls, color, n }) => (
           <span
             key={cls}

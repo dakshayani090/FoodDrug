@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Pill, Leaf } from 'lucide-react';
-
-const API = (import.meta.env.VITE_API_BASE || 'http://localhost:8000').replace(/\/$/, '');
+import { API } from '../../lib/api';
 
 async function request(url, { signal, timeout = 10000, ...options } = {}) {
   const controller = new AbortController();
@@ -21,7 +20,16 @@ async function request(url, { signal, timeout = 10000, ...options } = {}) {
   }
 }
 
-export default function CompoundInput({ kind, value, onChange, disabled, simple, suggestUrl, sourceTag, placeholder, helper }) {
+export default function CompoundInput({
+  kind,
+  value,
+  onChange,
+  disabled,
+  suggestUrl,
+  sourceTag,
+  placeholder,
+  helper,
+}) {
   const id = useId();
   const [suggestions, setSuggestions] = useState([]);
   const [lookupError, setLookupError] = useState(false);
@@ -29,6 +37,7 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple,
   const [activeIdx, setActiveIdx] = useState(-1);
   const wrapRef = useRef(null);
   const Icon = kind === 'drug' ? Pill : Leaf;
+  const isDrug = kind === 'drug';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -112,15 +121,13 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple,
 
   return (
     <div className="relative flex-1" ref={wrapRef}>
-      <label htmlFor={id} className="block text-xs font-mono tracking-widest text-stone uppercase mb-2">
-        {kind === 'drug'
-          ? (simple ? '1 / YOUR MEDICINE' : '01 / PHARMACEUTICAL AGENT')
-          : (simple ? '2 / FOOD COMPOUND' : '02 / DIETARY METABOLITE')}
+      <label htmlFor={id} className="mb-2 block font-mono text-xs uppercase tracking-wide text-stone">
+        {isDrug ? '01 / Pharmaceutical agent' : '02 / Dietary compound'}
       </label>
 
       <div className="relative flex items-center">
-        <div className="absolute left-4 pointer-events-none text-stone-light">
-          <Icon size={18} className={kind === 'drug' ? 'text-accent-light' : 'text-safe'} />
+        <div className="pointer-events-none absolute left-4 text-stone-light">
+          <Icon size={18} className={isDrug ? 'text-accent-light' : 'text-brass'} />
         </div>
 
         <input
@@ -132,36 +139,36 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple,
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={placeholder || (kind === 'drug' ? 'e.g. Warfarin, Simvastatin, Metformin' : 'e.g. Phytonadione, Naringin, Berberine')}
+          placeholder={placeholder || (isDrug ? 'e.g. Warfarin, Simvastatin' : 'e.g. Naringin, Berberine')}
           maxLength={100}
           required
           disabled={disabled}
           autoComplete="off"
           spellCheck={false}
-          className="w-full pl-12 pr-4 py-3.5 bg-bg-surface border border-bg-border rounded-xl text-[0.95rem] font-sans text-[#FAF8F5] placeholder:text-stone-dark focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all duration-200"
+          className="w-full rounded-lg border border-bg-border bg-bg-surface py-3 pl-12 pr-4 text-base text-ink placeholder:text-stone-dark transition-colors focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60"
         />
       </div>
 
       {showDropdown && (
-        <div className="absolute top-full left-0 w-full mt-1.5 bg-[#111622] border border-bg-border rounded-xl shadow-2xl z-50 overflow-hidden py-1 max-h-60 overflow-y-auto">
+        <div className="absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-lg border border-bg-border bg-bg-elevated py-1 shadow-2xl">
           {lookupError ? (
-            <div className="px-4 py-3 text-xs font-mono text-stone-light">
-              Autocomplete unavailable. Type exact compound name.
+            <div className="px-4 py-3 font-mono text-xs text-stone-light">
+              Autocomplete unavailable. Type the exact compound name.
             </div>
           ) : (
             suggestions.map((item, i) => (
               <button
                 type="button"
                 key={item}
-                className={`w-full px-4 py-2.5 flex items-center justify-between text-left text-sm font-sans transition-colors cursor-pointer ${
-                  i === activeIdx ? 'bg-accent/20 text-[#FAF8F5]' : 'text-stone-light hover:bg-white/5 hover:text-[#FAF8F5]'
+                className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                  i === activeIdx ? 'bg-accent/20 text-ink' : 'text-stone-light hover:bg-white/5 hover:text-ink'
                 }`}
                 onMouseEnter={() => setActiveIdx(i)}
                 onClick={() => choose(item)}
               >
-                <span className="font-medium truncate mr-2">{item}</span>
-                <span className="text-[10px] font-mono tracking-wider text-stone uppercase flex-shrink-0">
-                  {kind === 'drug' ? 'Local' : (sourceTag || 'FooDB')}
+                <span className="mr-2 truncate font-medium">{item}</span>
+                <span className="flex-shrink-0 font-mono text-[10px] uppercase tracking-wide text-stone">
+                  {isDrug ? 'Local' : (sourceTag || 'FooDB')}
                 </span>
               </button>
             ))
@@ -169,11 +176,11 @@ export default function CompoundInput({ kind, value, onChange, disabled, simple,
         </div>
       )}
 
-      <div className="mt-1.5 flex items-center justify-between text-xs font-mono text-stone">
+      <div className="mt-1.5 flex items-center justify-between font-mono text-xs text-stone">
         <span>
-          {helper || (kind === 'drug'
-            ? (simple ? 'Type any medicine name' : 'NCBI PubChem verified SMILES')
-            : (simple ? 'A food chemical, not a whole meal' : 'FoodB chemical compound, not whole food'))}
+          {helper || (isDrug
+            ? 'PubChem-verified structural record'
+            : 'FooDB compound, not a whole food')}
         </span>
       </div>
     </div>

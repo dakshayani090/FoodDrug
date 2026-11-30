@@ -1,37 +1,38 @@
 import { useState } from 'react';
-import { ShieldAlert, CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import { ShieldAlert, AlertCircle, Info, Zap } from 'lucide-react';
+import CyberCard from '../reactbits/CyberCard';
 
 const ENZYMES = [
   {
     id: '1A2',
     name: 'CYP1A2',
     role: 'Metabolizes caffeine, theophylline, melatonin, and polycyclic aromatics (~9% of drugs).',
-    organ: 'Hepatic Parenchyma'
+    organ: 'Hepatic parenchyma',
   },
   {
     id: '2C9',
     name: 'CYP2C9',
     role: 'Primary clearance path for warfarin, NSAIDs, phenytoin, and sulfonylureas (~16% of drugs).',
-    organ: 'Liver Microsomes'
+    organ: 'Liver microsomes',
   },
   {
     id: '2C19',
     name: 'CYP2C19',
     role: 'Activates clopidogrel; clears proton pump inhibitors, diazepam, and antidepressants (~8% of drugs).',
-    organ: 'Hepatic Reticulum'
+    organ: 'Hepatic reticulum',
   },
   {
     id: '2D6',
     name: 'CYP2D6',
     role: 'Bioactivates codeine and tamoxifen; clears beta-blockers and SSRIs (~25% of drugs). Polymorphic.',
-    organ: 'Hepatic & Brain Tissue'
+    organ: 'Hepatic and brain tissue',
   },
   {
     id: '3A4',
     name: 'CYP3A4',
     role: 'The primary metabolic engine, clearing >50% of prescription therapeutics (statins, macrolides, calcium channel blockers). Highly vulnerable to food furanocoumarins.',
-    organ: 'Small Intestine & Liver'
-  }
+    organ: 'Small intestine and liver',
+  },
 ];
 
 // Well-known pharmacogenomic interactions
@@ -43,10 +44,10 @@ const CYP_KNOWN = {
   Phytonadione: { inhibitors: [] },
   Naringin: { inhibitors: ['3A4', '1A2'] },
   Berberine: { inhibitors: ['2D6', '3A4', '2C9'] },
-  'Ascorbic acid': { inhibitors: [] }
+  'Ascorbic acid': { inhibitors: [] },
 };
 
-export default function CypMatrix({ drugName, foodName, cyp, simple }) {
+export default function CypMatrix({ drugName, foodName, cyp }) {
   const [selectedEnzyme, setSelectedEnzyme] = useState(null);
 
   // Prefer live backend CYP flags (the exact signal the model saw);
@@ -55,119 +56,131 @@ export default function CypMatrix({ drugName, foodName, cyp, simple }) {
   const drugSubs = live ? (cyp.drug_substrates || []) : (CYP_KNOWN[drugName]?.substrates || []);
   const foodInhs = live ? (cyp.food_inhibitors || []) : (CYP_KNOWN[foodName]?.inhibitors || []);
 
+  const hasAnyBottleneck = ENZYMES.some((e) => drugSubs.includes(e.id) && foodInhs.includes(e.id));
+
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-        <div>
-          <div className="text-xs font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">
-            <AlertCircle size={14} />
-            PHARMACOKINETIC CLEARANCE · {simple ? 'LIVER-ENZYME CLASH CHECK' : 'CYP450 ISOENZYME NETWORK'}
+    <CyberCard
+      glow={hasAnyBottleneck ? 'rose' : 'cyan'}
+      badge={live ? 'CYP450 flags' : 'Literature reference'}
+    >
+      <div className="p-5 sm:p-6 md:p-7">
+        <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-accent">
+              <AlertCircle size={14} className={hasAnyBottleneck ? 'text-danger' : 'text-accent'} />
+              Pharmacokinetic clearance · CYP450 isoenzyme network
+            </div>
+            <h3 className="mt-1 text-lg font-semibold text-ink">
+              Hepatic cytochrome P450 competitive pathways
+            </h3>
           </div>
-          <h3 className="text-2xl font-serif text-[#FAF8F5] mt-1 font-normal">
-            {simple ? 'Do they fight over the same liver cleanup crew?' : 'Hepatic Cytochrome P450 competitive pathways'}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasAnyBottleneck ? (
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-danger/40 bg-danger/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-danger">
+                <span className="h-1.5 w-1.5 rounded-full bg-danger" />
+                Metabolic clash
+              </span>
+            ) : null}
+            <span className="self-start rounded-md border border-bg-border bg-bg-elevated px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-stone-light sm:self-auto">
+              {live ? 'Live model CYP flags' : 'Literature reference'}
+            </span>
+          </div>
         </div>
-        <span className="text-xs font-mono text-stone tracking-widest uppercase self-start sm:self-auto px-3 py-1 bg-bg-elevated rounded-lg border border-bg-border">
-          {live ? 'LIVE MODEL CYP FLAGS' : 'LITERATURE REFERENCE'}
-        </span>
-      </div>
 
-      <p className="text-[0.95rem] font-sans text-stone-light mb-8 max-w-3xl leading-relaxed">
-        {simple
-          ? 'Think of these 5 liver enzymes as 5 exit doors your medicine uses to leave your body. If the food LOCKS a door your medicine NEEDS, the medicine piles up in your blood and side effects get stronger. A red CLASH card means the exit is blocked.'
-          : 'Cytochrome P450 (CYP) enzymes in the liver and intestinal mucosa clear exogenous compounds. When a dietary compound acts as an inhibitor on an enzyme that clears your pharmaceutical drug, drug serum levels elevate rapidly, producing acute systemic toxicity.'}
-      </p>
+        <p className="mb-5 max-w-3xl text-sm leading-relaxed text-ink-muted">
+          Cytochrome P450 enzymes in the liver and intestinal mucosa clear exogenous compounds. When
+          a dietary compound inhibits an enzyme that clears the drug, serum levels can rise rapidly
+          and produce systemic toxicity.
+        </p>
 
-      {/* Enzyme Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {ENZYMES.map((enzyme) => {
-          const isSubstrate = drugSubs.includes(enzyme.id);
-          const isInhibitor = foodInhs.includes(enzyme.id);
-          const isBottleneck = isSubstrate && isInhibitor;
+        {/* Enzyme Cards Grid */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {ENZYMES.map((enzyme) => {
+            const isSubstrate = drugSubs.includes(enzyme.id);
+            const isInhibitor = foodInhs.includes(enzyme.id);
+            const isBottleneck = isSubstrate && isInhibitor;
+            const involved = isSubstrate || isInhibitor;
 
-          return (
-            <div
-              key={enzyme.id}
-              onClick={() => setSelectedEnzyme(enzyme)}
-              className={`p-5 rounded-xl border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
-                isBottleneck
-                  ? 'bg-danger/10 border-danger/40 ring-1 ring-danger/40'
-                  : isSubstrate || isInhibitor
-                  ? 'bg-bg-elevated border-white/10 hover:border-accent/40'
-                  : 'bg-bg-surface/50 border-bg-border/60 opacity-70 hover:opacity-100 hover:border-white/10'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-lg font-serif font-medium text-[#FAF8F5]">
-                    {enzyme.name}
-                  </span>
+            return (
+              <button
+                key={enzyme.id}
+                type="button"
+                onClick={() => setSelectedEnzyme(enzyme)}
+                className={`flex flex-col justify-between rounded-lg border p-4 text-left transition-colors cursor-pointer ${
+                  isBottleneck
+                    ? 'border-danger/40 bg-danger/5 hover:border-danger/60'
+                    : involved
+                      ? 'border-accent/30 bg-accent/5 hover:border-accent/50'
+                      : 'border-bg-border bg-bg-subtle opacity-70 hover:opacity-100'
+                }`}
+              >
+                <div>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-base font-semibold text-ink">{enzyme.name}</span>
+                    {isBottleneck ? (
+                      <span className="h-2.5 w-2.5 rounded-full bg-danger" />
+                    ) : (
+                      <Info size={14} className="text-stone" />
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5 font-mono text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-stone">Drug substrate</span>
+                      <span className={isSubstrate ? 'font-semibold text-accent-light' : 'text-stone-dark'}>
+                        {isSubstrate ? 'YES' : 'NO'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-stone">Food inhibitor</span>
+                      <span className={isInhibitor ? 'font-semibold text-danger' : 'text-stone-dark'}>
+                        {isInhibitor ? 'YES' : 'NO'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 border-t border-white/10 pt-2.5">
                   {isBottleneck ? (
-                    <span className="w-2.5 h-2.5 rounded-full bg-danger animate-ping" title="Direct Competitive Bottleneck" />
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-danger">
+                      <ShieldAlert size={13} />
+                      Bottleneck blockade
+                    </span>
+                  ) : isSubstrate ? (
+                    <span className="font-mono text-[11px] text-accent-light">Primary drug clearance</span>
                   ) : (
-                    <Info size={14} className="text-stone hover:text-white" />
+                    <span className="font-mono text-[11px] text-stone">No kinetic clash</span>
                   )}
                 </div>
-
-                <div className="space-y-2 text-xs font-mono">
-                  <div className="flex items-center justify-between">
-                    <span className="text-stone">{simple ? 'Medicine needs it:' : 'Drug Substrate:'}</span>
-                    <span className={isSubstrate ? 'text-accent-light font-medium' : 'text-stone-dark'}>
-                      {isSubstrate ? 'YES' : 'NO'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-stone">{simple ? 'Food blocks it:' : 'Food Inhibitor:'}</span>
-                    <span className={isInhibitor ? 'text-danger font-medium' : 'text-stone-dark'}>
-                      {isInhibitor ? 'YES' : 'NO'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-white/5">
-                {isBottleneck ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-danger uppercase font-medium">
-                    <ShieldAlert size={12} />
-                    {simple ? 'CLASH — exit blocked' : 'Bottleneck Blockade'}
-                  </span>
-                ) : isSubstrate ? (
-                  <span className="text-xs font-mono text-stone-light">
-                    {simple ? 'Medicine exits here' : 'Primary Drug Clearance'}
-                  </span>
-                ) : (
-                  <span className="text-xs font-mono text-stone-dark">
-                    {simple ? 'No clash' : 'No Kinetic Clash'}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Selected Enzyme Details Modal / Callout */}
-      {selectedEnzyme && (
-        <div className="mt-6 p-5 rounded-xl bg-[#0B0E14] border border-accent/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fade-in">
-          <div className="space-y-1">
-            <div className="flex items-center space-x-2 text-xs font-mono text-accent-light">
-              <span className="font-semibold uppercase">{selectedEnzyme.name} Clearance Profile</span>
-              <span>·</span>
-              <span className="text-stone">{selectedEnzyme.organ}</span>
-            </div>
-            <p className="text-sm font-sans text-stone-light max-w-3xl leading-relaxed">
-              {selectedEnzyme.role}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSelectedEnzyme(null)}
-            className="text-xs font-mono text-stone hover:text-white px-3 py-1.5 border border-white/10 rounded-lg cursor-pointer"
-          >
-            Dismiss
-          </button>
+              </button>
+            );
+          })}
         </div>
-      )}
-    </div>
+
+        {/* Selected Enzyme Details */}
+        {selectedEnzyme && (
+          <div className="mt-4 flex flex-col gap-3 rounded-lg border border-accent/30 bg-accent/5 p-4 animate-fade-in sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-accent-light">
+                <Zap size={13} />
+                <span className="font-semibold uppercase">{selectedEnzyme.name} clearance profile</span>
+                <span className="text-stone">·</span>
+                <span className="text-stone-light">{selectedEnzyme.organ}</span>
+              </div>
+              <p className="max-w-3xl text-sm leading-relaxed text-ink-muted">
+                {selectedEnzyme.role}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedEnzyme(null)}
+              className="self-start rounded-md border border-accent/30 px-3 py-1.5 font-mono text-xs text-accent-light transition-colors hover:border-accent/50 hover:text-ink sm:self-auto cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
+    </CyberCard>
   );
 }

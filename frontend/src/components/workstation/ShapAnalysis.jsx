@@ -1,79 +1,86 @@
 import { Activity, HelpCircle } from 'lucide-react';
+import CyberCard from '../reactbits/CyberCard';
 
-export default function ShapAnalysis({ compound, explainedClass, labels, simple }) {
+export default function ShapAnalysis({ compound, explainedClass, labels }) {
   const rawFeatures = compound?.top_features || [];
   const features = rawFeatures
-    .filter(item => Number.isFinite(item.shap_value))
+    .filter((item) => Number.isFinite(item.shap_value))
     .slice(0, 6);
 
   const maximum = Math.max(
-    ...features.map(item => Math.abs(item.shap_value)),
+    ...features.map((item) => Math.abs(item.shap_value)),
     0.00001
   );
 
   const classNameStr = labels?.[String(explainedClass)] || `Class ${explainedClass}`;
 
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-        <div>
-          <div className="text-[10px] font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">
-            <Activity size={13} />
-            {simple ? 'WHY THIS ANSWER?' : 'EXPLAINABLE AI · SHAP TREE-EXPLAINER ATTRIBUTION'}
+    <CyberCard glow="cyan" badge="SHAP attribution">
+      <div className="p-5 sm:p-6 md:p-7">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-accent">
+              <Activity size={14} />
+              Explainable AI
+            </div>
+            <h3 className="mt-1 text-lg font-semibold text-ink">
+              Feature influence for {classNameStr}
+            </h3>
           </div>
-          <h3 className="text-xl sm:text-2xl font-serif text-[#FAF8F5] mt-1 font-normal">
-            {simple ? `What pushed the AI toward “${classNameStr}”?` : `Feature influence for ${classNameStr}`}
-          </h3>
+          <span className="self-start rounded-md border border-bg-border bg-bg-elevated px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-stone-light sm:self-auto">
+            Pairwise MOE + CYP450
+          </span>
         </div>
-        <span className="text-[10px] font-mono text-stone tracking-widest uppercase self-start sm:self-auto px-2.5 py-1 bg-bg-elevated rounded border border-bg-border">
-          PAIRWISE MOE &amp; CYP450 DESCRIPTORS
-        </span>
-      </div>
 
-      <p className="text-sm font-sans text-stone-light mb-6 max-w-2xl leading-relaxed">
-        {simple
-          ? 'Each row is one chemical trait the AI looked at. Teal bars pushed the AI toward this answer, purple bars pushed against it. Longer bar = it mattered more.'
-          : 'Shapley additive explanations evaluate how specific physicochemical descriptors and metabolic enzymes push the model toward (positive) or away from (negative) this classification.'}
-      </p>
+        <p className="mt-4 max-w-3xl text-sm leading-relaxed text-ink-muted">
+          Shapley additive explanations show how each physicochemical descriptor and metabolic
+          enzyme pushes the model toward or away from this classification.
+        </p>
 
-      {!features.length ? (
-        <div className="p-8 text-center text-xs font-mono text-stone-dark border border-dashed border-bg-border rounded-xl">
-          SHAP attribution matrix not returned for this pair.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {features.map((item) => {
-            const positive = item.shap_value >= 0;
-            const widthPct = Math.min(100, (Math.abs(item.shap_value) / maximum) * 100);
+        {!features.length ? (
+          <div className="mt-6 rounded-lg border border-dashed border-bg-border bg-bg-subtle p-6 text-center font-mono text-xs text-stone">
+            SHAP attribution matrix not returned for this pair.
+          </div>
+        ) : (
+          <div className="mt-6 space-y-4">
+            {features.map((item) => {
+              const positive = item.shap_value >= 0;
+              const widthPct = Math.min(100, (Math.abs(item.shap_value) / maximum) * 100);
 
-            return (
-              <div key={item.feature} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-stone-light font-medium">{item.feature}</span>
-                  <code className={positive ? 'text-accent-light' : 'text-[#C084FC]'}>
-                    {positive ? '+' : ''}{item.shap_value.toFixed(4)}
-                  </code>
+              return (
+                <div key={item.feature} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3 font-mono text-xs">
+                    <span className="truncate text-stone-light">{item.feature}</span>
+                    <code
+                      className={`rounded border px-2 py-0.5 font-semibold ${
+                        positive
+                          ? 'border-accent/30 bg-accent/10 text-accent-light'
+                          : 'border-brass/30 bg-brass/10 text-brass'
+                      }`}
+                    >
+                      {positive ? '+' : ''}{item.shap_value.toFixed(4)}
+                    </code>
+                  </div>
+
+                  <div className="h-2.5 w-full overflow-hidden rounded-full border border-white/5 bg-black/30">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${positive ? 'bg-accent' : 'bg-brass'}`}
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  </div>
                 </div>
+              );
+            })}
+          </div>
+        )}
 
-                <div className="w-full h-2 bg-[#080C12] rounded-full overflow-hidden relative">
-                  <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${widthPct}%`,
-                      backgroundColor: positive ? '#14B8A6' : '#C084FC',
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+        <div className="mt-6 flex items-center gap-2 border-t border-bg-border pt-4 font-mono text-xs text-stone">
+          <HelpCircle size={14} className="flex-shrink-0 text-accent" />
+          <span>
+            Teal increases the probability of {classNameStr}; brass penalizes it.
+          </span>
         </div>
-      )}
-
-      <div className="mt-6 pt-4 border-t border-bg-border flex items-center gap-2 text-xs font-mono text-stone">
-        <HelpCircle size={13} />
-        <span>{simple ? 'Teal = argued for this answer · Purple = argued against it.' : `Positive (teal) increases probability of ${classNameStr}; Negative (purple) penalizes it.`}</span>
       </div>
-    </div>
+    </CyberCard>
   );
 }

@@ -4,12 +4,12 @@
 
 @layer base {
   :root {
-    --bg-dark: #0A0D12;
-    --surface-dark: #111620;
-    --accent-teal: #0D9488;
-    --danger-coral: #E5566B;
-    --safe-emerald: #10B981;
-    --minor-amber: #F59E0B;
+    --bg-dark: #0a1020;
+    --surface-dark: #0f1728;
+    --accent-teal: #19a7a0;
+    --danger-coral: #e5566b;
+    --safe-emerald: #10b981;
+    --brass-warm: #c5a46d;
   }
 
   /* Medium, comfortable reading scale for the whole workstation */
@@ -20,7 +20,7 @@
   }
 
   html[data-textsize='compact'] {
-    font-size: 14.5px;
+    font-size: 15px;
   }
 
   html[data-textsize='medium'] {
@@ -33,17 +33,16 @@
 
   body {
     background-color: var(--bg-dark);
-    color: #E2E8F0;
-    font-family: Inter, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    font-size: 0.96875rem; /* ~15.5px at medium — true medium body text */
-    line-height: 1.65;
-    font-feature-settings: "ss01", "cv02", "cv03", "cv04";
+    color: #e7edf5;
+    font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, .font-serif {
+  h1, h2, h3 {
     text-wrap: balance;
   }
 
@@ -52,53 +51,46 @@
   }
 
   ::selection {
-    background: rgba(13, 148, 136, 0.45);
+    background: rgba(25, 167, 160, 0.4);
     color: #fff;
   }
 
   :focus-visible {
-    outline: 2px solid #14B8A6;
+    outline: 2px solid var(--accent-teal);
     outline-offset: 3px;
     border-radius: 6px;
   }
 }
 
-/* Readable medium prose defaults */
 @layer components {
   .body-medium {
-    font-size: 0.96875rem;
-    line-height: 1.65;
+    font-size: 1rem;
+    line-height: 1.6;
   }
   .card-title {
-    font-family: 'Instrument Serif', Georgia, serif;
-    font-weight: 400;
-    letter-spacing: -0.01em;
+    font-family: 'Geist', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.015em;
   }
   .interactive-card {
-    transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
   }
   .interactive-card:hover {
-    transform: translateY(-2px);
+    border-color: rgba(25, 167, 160, 0.4);
   }
   .btn-press {
-    transition: transform 0.15s ease, background-color 0.2s ease;
+    transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
   }
   .btn-press:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
-}
-
-/* Analog subtle research film grain (<= 3.5% opacity) */
-.grain-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  z-index: 40;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  /* Solid layered surfaces; no glass, no glow. */
+  .surface-3d {
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 28px -24px rgba(0, 0, 0, 0.9);
+  }
+  .surface-3d-flat {
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  }
 }
 
 /* 3Dmol canvas styling */
@@ -106,10 +98,10 @@
   position: relative;
   width: 100%;
   height: 280px;
-  background-color: #070a0e;
+  background-color: #0a1020;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .molecule-stage canvas {
@@ -133,68 +125,34 @@
   height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #0A0D12;
+  background: #0a1020;
 }
 ::-webkit-scrollbar-thumb {
   background: #1e293b;
   border-radius: 8px;
-  border: 2px solid #0A0D12;
+  border: 2px solid #0a1020;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #0D9488;
+  background: #19a7a0;
 }
 
-/* Entrance + micro-interactions (one-shot, compositor-only) */
+/* Entrance micro-interactions (one-shot, compositor-only) */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-fade-in {
-  animation: fade-in 0.55s ease both;
+  animation: fade-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(22px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .animate-rise-in {
-  animation: rise-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Physical depth system — static layered elevation, zero runtime cost.
-   Applied to every card so the interface reads as tactile surfaces. */
-.surface-3d {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 24px 60px -28px rgba(0, 0, 0, 0.8),
-    0 10px 24px -14px rgba(0, 0, 0, 0.55);
-}
-.surface-3d-flat {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 12px 32px -20px rgba(0, 0, 0, 0.7);
-}
-
-/* Pointer-tracked 3D tilt — transform-only (compositor thread), rAF-throttled
-   in the component. Hover rim-light is a static inset border fade: it cannot
-   smear or bleed across panels the way a translated sheen can. */
-.tilt-card {
-  transform-style: preserve-3d;
-  will-change: transform;
-  position: relative;
-}
-.tilt-edge {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  opacity: 0;
-  transition: opacity 0.35s ease;
-}
-.tilt-card:hover .tilt-edge {
-  opacity: 1;
-}
 @keyframes loader-slide {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(260%); }
@@ -207,8 +165,7 @@
   will-change: transform;
 }
 
-/* Pathway diagram flow: animated dashes suggest throughput direction.
-   Stroke-only animation — no layout or paint cost beyond the SVG. */
+/* Pathway diagram flow: animated dashes suggest throughput direction. */
 @keyframes flow-march {
   to { stroke-dashoffset: -16; }
 }
@@ -219,15 +176,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .animate-fade-in, .animate-rise-in,
-  .loader-bar, .flow-dash {
+  .animate-fade-in,
+  .animate-rise-in,
+  .loader-bar,
+  .flow-dash {
     animation: none;
-  }
-  .tilt-card {
-    transform: none !important;
-  }
-  .tilt-edge {
-    display: none;
   }
   * {
     transition-duration: 0.01ms !important;
@@ -235,9 +188,6 @@
 }
 
 @media print {
-  .grain-overlay {
-    display: none !important;
-  }
   body {
     background: #fff !important;
     color: #111 !important;

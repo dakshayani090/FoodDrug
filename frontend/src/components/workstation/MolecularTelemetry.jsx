@@ -1,4 +1,5 @@
 import { Scale, Check, AlertTriangle, Dna } from 'lucide-react';
+import CyberCard from '../reactbits/CyberCard';
 
 // Common descriptor approximations for chemical insight
 const MOLECULE_PROPS = {
@@ -9,10 +10,10 @@ const MOLECULE_PROPS = {
   Phytonadione: { mw: 450.70, logp: 8.9, hbd: 0, hba: 2, tpsa: 34.1, rotb: 14 },
   Naringin: { mw: 580.53, logp: -0.6, hbd: 8, hba: 14, tpsa: 228.0, rotb: 6 },
   Berberine: { mw: 336.36, logp: 2.9, hbd: 0, hba: 4, tpsa: 42.4, rotb: 1 },
-  'Ascorbic acid': { mw: 176.12, logp: -1.9, hbd: 4, hba: 6, tpsa: 107.0, rotb: 2 }
+  'Ascorbic acid': { mw: 176.12, logp: -1.9, hbd: 4, hba: 6, tpsa: 107.0, rotb: 2 },
 };
 
-export default function MolecularTelemetry({ drugName, foodName, simple, similarity }) {
+export default function MolecularTelemetry({ drugName, foodName, similarity }) {
   const drugData = MOLECULE_PROPS[drugName] || { mw: 320.4, logp: 2.5, hbd: 2, hba: 4, tpsa: 68.0, rotb: 4 };
   const foodData = MOLECULE_PROPS[foodName] || { mw: 280.2, logp: 1.8, hbd: 3, hba: 5, tpsa: 75.0, rotb: 3 };
   const tani = Number.isFinite(similarity?.tanimoto) ? similarity.tanimoto : null;
@@ -20,13 +21,13 @@ export default function MolecularTelemetry({ drugName, foodName, simple, similar
 
   const metrics = [
     {
-      label: 'Molecular Weight',
+      label: 'Molecular weight',
       unit: 'g/mol',
       drugVal: `${drugData.mw} g/mol`,
       foodVal: `${foodData.mw} g/mol`,
       rule: 'Lipinski limit ≤ 500 g/mol',
       drugPass: drugData.mw <= 500,
-      foodPass: foodData.mw <= 500
+      foodPass: foodData.mw <= 500,
     },
     {
       label: 'Lipophilicity (logP)',
@@ -35,120 +36,136 @@ export default function MolecularTelemetry({ drugName, foodName, simple, similar
       foodVal: `${foodData.logp}`,
       rule: 'Optimal absorption logP ≤ 5.0',
       drugPass: drugData.logp <= 5.0,
-      foodPass: foodData.logp <= 5.0
+      foodPass: foodData.logp <= 5.0,
     },
     {
-      label: 'H-Bond Donors',
+      label: 'H-bond donors',
       unit: 'counts',
       drugVal: `${drugData.hbd}`,
       foodVal: `${foodData.hbd}`,
       rule: 'Standard limit ≤ 5 donors',
       drugPass: drugData.hbd <= 5,
-      foodPass: foodData.hbd <= 5
+      foodPass: foodData.hbd <= 5,
     },
     {
-      label: 'H-Bond Acceptors',
+      label: 'H-bond acceptors',
       unit: 'counts',
       drugVal: `${drugData.hba}`,
       foodVal: `${foodData.hba}`,
       rule: 'Standard limit ≤ 10 acceptors',
       drugPass: drugData.hba <= 10,
-      foodPass: foodData.hba <= 10
+      foodPass: foodData.hba <= 10,
     },
     {
-      label: 'Polar Surface Area (TPSA)',
+      label: 'Polar surface area (TPSA)',
       unit: 'Å²',
       drugVal: `${drugData.tpsa} Å²`,
       foodVal: `${foodData.tpsa} Å²`,
       rule: 'Cellular permeation TPSA ≤ 140 Å²',
       drugPass: drugData.tpsa <= 140,
-      foodPass: foodData.tpsa <= 140
-    }
+      foodPass: foodData.tpsa <= 140,
+    },
   ];
 
   return (
-    <div className="p-6 md:p-8 rounded-2xl bg-bg-surface border border-bg-border surface-3d">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-        <div>
-          <div className="text-xs font-mono tracking-widest text-accent uppercase flex items-center gap-1.5">
-            <Scale size={14} />
-            {simple ? 'CHEMICAL SNAPSHOT · SIDE BY SIDE' : 'MOLECULAR CHEMOINFORMATICS · PHYSICOCHEMICAL TELEMETRY'}
+    <CyberCard glow="cyan" badge="Physicochemical descriptors">
+      <div className="p-5 sm:p-6 md:p-7">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-accent">
+              <Scale size={14} />
+              Molecular chemoinformatics
+            </div>
+            <h3 className="mt-1 text-lg font-semibold text-ink">Comparative descriptor telemetry</h3>
           </div>
-          <h3 className="text-2xl font-serif text-[#FAF8F5] mt-1 font-normal">
-            {simple ? 'Both chemicals, side by side' : 'Comparative descriptor telemetry'}
-          </h3>
+          <span className="self-start rounded-md border border-bg-border bg-bg-elevated px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-stone-light sm:self-auto">
+            Lipinski rule of five
+          </span>
         </div>
-        <span className="text-xs font-mono text-stone tracking-widest uppercase self-start sm:self-auto px-3 py-1 bg-bg-elevated rounded-lg border border-bg-border">
-          LIPINSKI RULE OF 5
-        </span>
-      </div>
 
-      {tani !== null && (
-        <div className="mb-8 p-4 rounded-xl bg-[#080B10] border border-white/5 flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Dna size={15} className="text-accent" />
-            <span className="text-xs font-mono tracking-widest text-stone uppercase">
-              {simple ? 'HOW ALIKE ARE THEY?' : 'STRUCTURAL SIMILARITY'}
-            </span>
-          </div>
-          <div className="flex-1 h-2.5 bg-bg-elevated rounded-full overflow-hidden" role="progressbar"
-            aria-valuenow={Number(pct)} aria-valuemin={0} aria-valuemax={100}
-            aria-label={`Structural similarity ${pct}%`}>
-            <div className="h-full rounded-full bg-accent transition-all duration-700" style={{ width: `${pct}%` }} />
-          </div>
-          <div className="flex-shrink-0 text-right">
-            <code className="text-sm font-mono font-semibold text-[#FAF8F5]">{pct}%</code>
-            <span className="block text-[11px] font-sans text-stone-light">
-              {similarity.band || (simple ? 'shape overlap score' : 'Morgan fingerprint Tanimoto')}
-            </span>
-          </div>
-        </div>
-      )}
+        {tani !== null && (
+          <div className="mt-5 flex flex-col gap-4 rounded-lg border border-bg-border bg-bg-subtle p-4 sm:flex-row sm:items-center">
+            <div className="flex flex-shrink-0 items-center gap-2">
+              <span className="rounded-md bg-accent/10 p-2 text-accent">
+                <Dna size={16} />
+              </span>
+              <span className="font-mono text-xs uppercase tracking-wide text-stone-light">
+                Structural similarity
+              </span>
+            </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-bg-border text-xs font-mono tracking-widest text-stone uppercase">
-              <th className="pb-3.5 pr-4">{simple ? 'Property' : 'Physicochemical Metric'}</th>
-              <th className="pb-3.5 px-4 text-accent-light">{drugName} {simple ? '(medicine)' : '(Drug)'}</th>
-              <th className="pb-3.5 px-4 text-safe">{foodName} {simple ? '(food)' : '(Food)'}</th>
-              <th className="pb-3.5 pl-4 text-stone-light">{simple ? 'Healthy range' : 'Bioavailability Criterion'}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/5 text-sm font-sans">
-            {metrics.map((m) => (
-              <tr key={m.label} className="hover:bg-white/5 transition-colors">
-                <td className="py-3.5 pr-4 font-medium text-[#FAF8F5]">
-                  {m.label}
-                </td>
-                <td className="py-3.5 px-4 font-mono text-xs">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-[#FAF8F5]">{m.drugVal}</span>
-                    {m.drugPass ? (
-                      <Check size={13} className="text-safe" />
-                    ) : (
-                      <AlertTriangle size={13} className="text-minor" />
-                    )}
-                  </div>
-                </td>
-                <td className="py-3.5 px-4 font-mono text-xs">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-[#FAF8F5]">{m.foodVal}</span>
-                    {m.foodPass ? (
-                      <Check size={13} className="text-safe" />
-                    ) : (
-                      <AlertTriangle size={13} className="text-minor" />
-                    )}
-                  </div>
-                </td>
-                <td className="py-3.5 pl-4 text-xs font-mono text-stone">
-                  {m.rule}
-                </td>
+            <div
+              className="relative h-2.5 flex-1 overflow-hidden rounded-full border border-white/5 bg-black/30"
+              role="progressbar"
+              aria-valuenow={Number(pct)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Structural similarity ${pct}%`}
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-500"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+
+            <div className="flex-shrink-0 text-right">
+              <code className="font-mono text-base font-semibold text-accent-light">{pct}%</code>
+              <span className="block text-xs text-stone-light">
+                {similarity.band || 'Morgan fingerprint Tanimoto'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-bg-border font-mono text-[11px] uppercase tracking-wide text-stone">
+                <th className="pb-3 pr-4">Physicochemical metric</th>
+                <th className="px-4 pb-3 font-semibold text-accent-light">{drugName} (drug)</th>
+                <th className="px-4 pb-3 font-semibold text-brass">{foodName} (food)</th>
+                <th className="pb-3 pl-4">Bioavailability criterion</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-white/5 text-sm">
+              {metrics.map((m) => (
+                <tr key={m.label} className="transition-colors hover:bg-white/[0.03]">
+                  <td className="py-3 pr-4 font-medium text-ink">{m.label}</td>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-ink">{m.drugVal}</span>
+                      {m.drugPass ? (
+                        <span className="rounded bg-safe/10 p-0.5 text-safe">
+                          <Check size={13} />
+                        </span>
+                      ) : (
+                        <span className="rounded bg-brass/10 p-0.5 text-brass">
+                          <AlertTriangle size={13} />
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-ink">{m.foodVal}</span>
+                      {m.foodPass ? (
+                        <span className="rounded bg-safe/10 p-0.5 text-safe">
+                          <Check size={13} />
+                        </span>
+                      ) : (
+                        <span className="rounded bg-brass/10 p-0.5 text-brass">
+                          <AlertTriangle size={13} />
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-3 pl-4 font-mono text-xs text-stone-light">{m.rule}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </CyberCard>
   );
 }
