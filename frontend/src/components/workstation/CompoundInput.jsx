@@ -31,10 +31,17 @@ export default function CompoundInput({
   helper,
 }) {
   const id = useId();
-  const [suggestions, setSuggestions] = useState([]);
-  const [lookupError, setLookupError] = useState(false);
+  const suggestionKey = JSON.stringify([kind, value.trim(), disabled, suggestUrl]);
+  const [suggestionState, setSuggestionState] = useState({
+    key: '',
+    suggestions: [],
+    lookupError: false,
+  });
+  const suggestions = suggestionState.key === suggestionKey ? suggestionState.suggestions : [];
+  const lookupError = suggestionState.key === suggestionKey && suggestionState.lookupError;
   const [open, setOpen] = useState(false);
-  const [activeIdx, setActiveIdx] = useState(-1);
+  const [activeSelection, setActiveSelection] = useState({ key: '', index: -1 });
+  const activeIdx = activeSelection.key === suggestionKey ? activeSelection.index : -1;
   const wrapRef = useRef(null);
   const Icon = kind === 'drug' ? Pill : Leaf;
   const isDrug = kind === 'drug';
@@ -42,10 +49,6 @@ export default function CompoundInput({
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-
-    setSuggestions([]);
-    setActiveIdx(-1);
-    setLookupError(false);
 
     if (disabled || value.trim().length < 2) {
       return () => {
@@ -65,14 +68,18 @@ export default function CompoundInput({
         const items = data.results;
 
         if (active) {
-          setSuggestions(
-            Array.isArray(items)
+          setSuggestionState({
+            key: suggestionKey,
+            suggestions: Array.isArray(items)
               ? items.filter(item => typeof item === 'string').slice(0, 8)
-              : []
-          );
+              : [],
+            lookupError: false,
+          });
         }
       } catch (error) {
-        if (active && error.name !== 'AbortError') setLookupError(true);
+        if (active && error.name !== 'AbortError') {
+          setSuggestionState({ key: suggestionKey, suggestions: [], lookupError: true });
+        }
       }
     }, 250);
 
@@ -81,7 +88,7 @@ export default function CompoundInput({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [kind, value, disabled, suggestUrl]);
+  }, [kind, value, disabled, suggestUrl, suggestionKey]);
 
   useEffect(() => {
     function onDocClick(e) {
@@ -94,22 +101,29 @@ export default function CompoundInput({
   function choose(item) {
     onChange(item);
     setOpen(false);
-    setActiveIdx(-1);
+    setActiveSelection({ key: '', index: -1 });
   }
 
   function onKeyDown(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      return;
+    }
     if (!open || !suggestions.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIdx(i => Math.min(i + 1, suggestions.length - 1));
+      setActiveSelection({
+        key: suggestionKey,
+        index: Math.min(activeIdx + 1, suggestions.length - 1),
+      });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIdx(i => Math.max(i - 1, 0));
+      setActiveSelection({ key: suggestionKey, index: Math.max(activeIdx - 1, 0) });
     } else if (e.key === 'Enter' && activeIdx >= 0) {
       e.preventDefault();
       choose(suggestions[activeIdx]);
-    } else if (e.key === 'Escape') {
-      setOpen(false);
     }
   }
 
@@ -135,6 +149,7 @@ export default function CompoundInput({
           value={value}
           onChange={e => {
             onChange(e.target.value);
+            setActiveSelection({ key: '', index: -1 });
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
@@ -163,7 +178,7 @@ export default function CompoundInput({
                 className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                   i === activeIdx ? 'bg-accent/20 text-ink' : 'text-stone-light hover:bg-white/5 hover:text-ink'
                 }`}
-                onMouseEnter={() => setActiveIdx(i)}
+                onMouseEnter={() => setActiveSelection({ key: suggestionKey, index: i })}
                 onClick={() => choose(item)}
               >
                 <span className="mr-2 truncate font-medium">{item}</span>

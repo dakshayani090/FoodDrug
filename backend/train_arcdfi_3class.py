@@ -180,8 +180,8 @@ print(classification_report(
 print("Confusion matrix:")
 print(confusion_matrix(y_test, y_pred, labels=[0, 1, 2]))
 
-    joblib.dump(model, BASE / "xgb_pairwise.pkl")
-    joblib.dump(shap.TreeExplainer(model), BASE / "shap_explainer.pkl")
-    joblib.dump(FEATURE_28, BASE / "feature_names.pkl")
+joblib.dump(model, BASE / "xgb_pairwise.pkl")
+joblib.dump(shap.TreeExplainer(model), BASE / "shap_explainer.pkl")
+joblib.dump(FEATURE_28, BASE / "feature_names.pkl")
 print("\nSaved: xgb_pairwise.pkl, shap_explainer.pkl, feature_names.pkl (28 features)")
 print(f"Model classes: {list(model.classes_)}")

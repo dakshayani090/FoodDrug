@@ -325,29 +325,31 @@ function CypHotspot({ blockedExits }) {
 
 /* ── Main component ── */
 export default function WholeFoodPanel({ drug, food }) {
-  const [data, setData] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [open, setOpen] = useState(false);
+  const [requestState, setRequestState] = useState({ key: null, data: null, error: '' });
   const [topN, setTopN] = useState(10);
+  const requestKey = JSON.stringify([drug, food, topN]);
+  const data = requestState.key === requestKey ? requestState.data : null;
+  const busy = Boolean(drug?.trim() && food?.trim()) && requestState.key !== requestKey;
+  const error = requestState.key === requestKey ? requestState.error : '';
   const [query, setQuery] = useState('');
   const [filterClass, setFilterClass] = useState(null); // null = all
   const [sortDir, setSortDir] = useState('desc'); // confidence sort
-  const [ai, setAi] = useState({ status: 'idle' }); // class-specific narrative
+  const [aiState, setAiState] = useState({ key: null, status: 'idle' }); // class-specific narrative
+  const ai = aiState.key === requestKey ? aiState : { status: 'idle' };
   const [activeView, setActiveView] = useState('overview'); // 'overview' | 'constellation' | 'compounds'
 
   // Ask the AI layer for a class-shaped narrative (uses / effects / meaning).
   // Kept out of the effect body so it runs after the aggregate resolves.
-  function fetchNarrative(d, signal) {
+  function fetchNarrative(d, signal, key) {
     const accounting = getVoteAccounting(d);
     if (!accounting) {
-      setAi({ status: 'unavailable' });
+      setAiState({ key, status: 'unavailable' });
       return;
     }
     const shared = [...new Set(
       (d.driving_compounds ?? []).flatMap(x => x.shared_enzymes ?? [])
     )];
-    setAi({ status: 'loading' });
+    setAiState({ key, status: 'loading' });
     fetch(`${API}/ai/explain`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -365,18 +367,13 @@ export default function WholeFoodPanel({ drug, food }) {
       signal,
     })
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(`AI ${r.status}`))))
-      .then(x => { if (!signal.aborted) setAi({ status: 'ready', summary: x.summary }); })
-      .catch(() => { if (!signal.aborted) setAi({ status: 'unavailable' }); });
+      .then(x => { if (!signal.aborted) setAiState({ key, status: 'ready', summary: x.summary }); })
+      .catch(() => { if (!signal.aborted) setAiState({ key, status: 'unavailable' }); });
   }
 
   useEffect(() => {
     if (!drug?.trim() || !food?.trim()) return;
     const controller = new AbortController();
-    setData(null);
-    setError('');
-    setOpen(false);
-    setBusy(true);
-    setAi({ status: 'idle' });
 
     fetch(`${API}/predict_whole_food`, {
       method: 'POST',
@@ -393,18 +390,17 @@ export default function WholeFoodPanel({ drug, food }) {
       })
       .then((d) => {
         if (controller.signal.aborted) return;
-        setData(d);
-        setBusy(false);
-        fetchNarrative(d, controller.signal);
+        setRequestState({ key: requestKey, data: d, error: '' });
+        fetchNarrative(d, controller.signal, requestKey);
       })
       .catch((err) => {
         if (!controller.signal.aborted && err.name !== 'AbortError') {
-          setError(err.message); setBusy(false);
+          setRequestState({ key: requestKey, data: null, error: err.message });
         }
       });
 
     return () => controller.abort();
-  }, [drug, food, topN]);
+  }, [drug, food, topN, requestKey]);
 
   /* derived */
   const meta   = data ? (CLASS_STYLE[data.overall_class] ?? CLASS_STYLE[2]) : null;

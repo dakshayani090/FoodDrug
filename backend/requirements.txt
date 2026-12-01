@@ -11,3 +11,4 @@ numpy
 joblib
 httpx
 python-dotenv
+PyBioMed==1.0

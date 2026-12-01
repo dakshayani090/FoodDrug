@@ -193,3 +193,9 @@
     color: #111 !important;
   }
 }
+
+@media (max-height: 400px) {
+  [aria-label="Verdict summary"] {
+    position: static;
+  }
+}

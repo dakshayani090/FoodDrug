@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlaskConical, Leaf, ShieldCheck } from 'lucide-react';
 import CyberCard from '../reactbits/CyberCard';
 import { API } from '../../lib/api';
@@ -10,28 +10,41 @@ const CLASS_CHIP = {
   1: 'border-safe/30 text-safe bg-safe/10',
   2: 'border-white/15 text-stone-light bg-white/5',
 };
+const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 
 export default function AlternativesPanel({ drug }) {
-  const [data, setData] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [slow, setSlow] = useState(false);
-  const [error, setError] = useState('');
+  const [requestState, setRequestState] = useState({
+    drug: null, data: null, error: '', status: 'idle',
+  });
+  const [elapsedState, setElapsedState] = useState({ drug: null, seconds: 0 });
+  const [retryToken, setRetryToken] = useState(0);
+  const controllerRef = useRef(null);
+  const data = requestState.drug === drug ? requestState.data : null;
+  const error = requestState.drug === drug ? requestState.error : '';
+  const busy = Boolean(drug) && requestState.drug !== drug;
+  const elapsedSeconds = elapsedState.drug === drug ? elapsedState.seconds : 0;
+  const slow = elapsedSeconds >= 20;
 
   useEffect(() => {
-    if (!busy) {
-      setSlow(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setSlow(true), 20000);
-    return () => clearTimeout(timer);
-  }, [busy]);
+    if (!busy) return undefined;
+
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      setElapsedState({ drug, seconds: elapsed });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [busy, drug]);
 
   useEffect(() => {
     if (!drug) return;
     const controller = new AbortController();
-    setData(null);
-    setError('');
-    setBusy(true);
+    let timedOut = false;
+    controllerRef.current = controller;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
 
     fetch(`${API}/alternatives`, {
       method: 'POST',
@@ -45,19 +58,51 @@ export default function AlternativesPanel({ drug }) {
       })
       .then((d) => {
         if (!controller.signal.aborted) {
-          setData(d);
-          setBusy(false);
+          setRequestState({ drug, data: d, error: '', status: 'ready' });
         }
       })
       .catch((err) => {
-        if (!controller.signal.aborted) {
-          setError(err.message);
-          setBusy(false);
+        if (timedOut) {
+          setRequestState({
+            drug,
+            data: null,
+            error: 'The 5-minute wait timed out. The server may still finish and cache this scan; avoid immediately starting a duplicate.',
+            status: 'timeout',
+          });
+        } else if (!controller.signal.aborted) {
+          setRequestState({ drug, data: null, error: err.message, status: 'error' });
         }
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (controllerRef.current === controller) controllerRef.current = null;
       });
 
-    return () => controller.abort();
-  }, [drug]);
+    return () => {
+      clearTimeout(timeout);
+      if (controllerRef.current === controller) controllerRef.current = null;
+      controller.abort();
+    };
+  }, [drug, retryToken]);
+
+  function stopWaiting() {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    controllerRef.current = null;
+    setRequestState({
+      drug,
+      data: null,
+      error: 'Waiting stopped in this tab. The server may continue the screen and cache its result; reopening the panel later can retrieve it.',
+      status: 'cancelled',
+    });
+    controller.abort();
+  }
+
+  function retry() {
+    setRequestState({ drug: null, data: null, error: '', status: 'idle' });
+    setElapsedState({ drug: null, seconds: 0 });
+    setRetryToken(value => value + 1);
+  }
 
   return (
     <CyberCard glow="emerald" badge="Compatibility screen">
@@ -84,15 +129,28 @@ export default function AlternativesPanel({ drug }) {
 
         {busy && (
           <div className="p-4 font-mono text-xs text-stone">
-            <div className="flex items-start gap-3">
-              <FlaskConical size={20} className="mt-0.5 flex-shrink-0 text-accent" />
-              <span>Scoring the food compound library against the {drug} affinity matrix…</span>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <FlaskConical size={20} className="mt-0.5 flex-shrink-0 text-accent" />
+                <span aria-live="polite">
+                  Scoring the full 1,500-compound sample against the {drug} affinity matrix…
+                  {slow && ` ${elapsedSeconds}s elapsed.`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={stopWaiting}
+                className="flex-shrink-0 rounded border border-bg-border px-2 py-1 text-[11px] text-stone-light hover:border-accent/40 hover:text-ink"
+              >
+                Stop waiting
+              </button>
             </div>
             {slow && (
               <>
                 <p className="mt-2 text-stone-dark">
-                  This is a full 1,500-compound server-side sweep and can take several minutes. The
-                  request is still running — leave this tab open to collect the results.
+                  This is a full server-side sweep. Completion reports how many sampled compounds
+                  produced valid feature rows. Stopping the wait only closes this browser request,
+                  so the server may finish and cache the result.
                 </p>
                 <div className="mt-3 h-1 overflow-hidden rounded-full bg-bg-subtle">
                   <div className="loader-bar h-full w-2/5 rounded-full bg-accent" />
@@ -103,9 +161,28 @@ export default function AlternativesPanel({ drug }) {
         )}
 
         {error && (
-          <div className="rounded-lg border border-danger/20 bg-danger/10 p-4 font-mono text-xs text-danger">
+          <div className={`rounded-lg border p-4 font-mono text-xs ${
+            requestState.status === 'cancelled' || requestState.status === 'timeout'
+              ? 'border-brass/30 bg-brass/10 text-brass'
+              : 'border-danger/20 bg-danger/10 text-danger'
+          }`}>
             {error}
+            {requestState.status === 'error' && (
+              <button
+                type="button"
+                onClick={retry}
+                className="ml-3 underline underline-offset-2"
+              >
+                Retry
+              </button>
+            )}
           </div>
+        )}
+
+        {data && (
+          <p role="status" className="mb-3 font-mono text-[11px] text-stone">
+            {data.sampled.toLocaleString()} compound rows scored.
+          </p>
         )}
 
         {data && data.alternatives?.length === 0 && (

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -53,6 +54,10 @@ ALTERNATIVES_CACHE_MAXSIZE = 128
 AI_EXPLAIN_REQUESTS_PER_MINUTE = 10
 AI_EXPLAIN_RATE_WINDOW_SECONDS = 60.0
 AI_EXPLAIN_MAX_TRACKED_CLIENTS = 10_000
+GEMINI_TRANSIENT_STATUS_CODES = {429, 500, 502, 503, 504}
+GEMINI_MAX_RETRIES_PER_MODEL = 1
+GEMINI_RETRY_BASE_SECONDS = 0.5
+GEMINI_RETRY_MAX_SECONDS = 2.0
 
 _PUBCHEM_LOCK = threading.Lock()
 _PUBCHEM_DISK_CACHE: OrderedDict[str, dict] = OrderedDict()
@@ -204,6 +209,16 @@ def _canon_smiles(s):
         return None
 
 
+@lru_cache(maxsize=4)
+def _cyp_mapping_formulas(mapping_keys: tuple[str, ...]) -> frozenset[str]:
+    formulas = set()
+    for smiles in mapping_keys:
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is not None:
+            formulas.add(rdMolDescriptors.CalcMolFormula(mol))
+    return frozenset(formulas)
+
+
 def _lookup_flags(mapping, smiles):
     """Exact canonical match, then stereo-stripped, then tautomer-canonical.
 
@@ -217,20 +232,31 @@ def _lookup_flags(mapping, smiles):
     try:
         mol = Chem.MolFromSmiles(str(smiles))
         if mol is not None:
-            cands.append(Chem.MolToSmiles(mol))
-            cands.append(Chem.MolToSmiles(mol, isomericSmiles=False))
+            exact = Chem.MolToSmiles(mol)
+            if exact in mapping:
+                return mapping[exact], False
+            stereo_stripped = Chem.MolToSmiles(mol, isomericSmiles=False)
+            if stereo_stripped in mapping:
+                return mapping[stereo_stripped], True
+
+            formula = rdMolDescriptors.CalcMolFormula(mol)
+            if formula not in _cyp_mapping_formulas(tuple(mapping.keys())):
+                return set(), False
+
             try:
                 from rdkit.Chem.MolStandardize import rdMolStandardize
                 taut = rdMolStandardize.TautomerEnumerator().Canonicalize(mol)
-                cands.append(Chem.MolToSmiles(taut))
-                cands.append(Chem.MolToSmiles(taut, isomericSmiles=False))
+                cands.extend((
+                    Chem.MolToSmiles(taut),
+                    Chem.MolToSmiles(taut, isomericSmiles=False),
+                ))
             except Exception:
                 pass
     except Exception:
         pass
-    for i, cand in enumerate(cands):
+    for cand in cands:
         if cand and cand in mapping:
-            return mapping[cand], i > 0
+            return mapping[cand], True
     return set(), False
 
 
@@ -583,8 +609,22 @@ def search_foods(q: str = Query(min_length=1, max_length=100)):
     if not query:
         return {"results": []}
     return {
-        "results": [n for n in app.state.food_names if query in n.casefold()][:10]
+        "results": _prioritize_exact_match(
+            (n for n in app.state.food_names if query in n.casefold()), query
+        )
     }
+
+
+def _prioritize_exact_match(names, query, limit=10):
+    seen = set()
+    unique_names = []
+    for name in names:
+        key = name.casefold()
+        if key not in seen:
+            seen.add(key)
+            unique_names.append(name)
+    unique_names.sort(key=lambda name: name.casefold() != query)
+    return unique_names[:limit]
 
 
 @app.get("/foods/whole/search")
@@ -594,7 +634,8 @@ def search_whole_foods(q: str = Query(min_length=1, max_length=100)):
         return {"results": []}
     names = [v["food_name"] for v in app.state.food_map.values()
              if query in v["food_name"].casefold()]
-    return {"results": sorted(names, key=str.casefold)[:10]}
+    names.sort(key=str.casefold)
+    return {"results": _prioritize_exact_match(names, query)}
 
 
 @app.get("/drugs/search")
@@ -613,16 +654,9 @@ def search_drugs(q: str = Query(min_length=1, max_length=100)):
     cached_names = sorted(
         [k for k in _PUBCHEM_DISK_CACHE if query in k], key=str.casefold
     )
-    seen = set()
-    out = []
-    for name in local_sorted + cached_names:
-        key = name.casefold()
-        if key not in seen:
-            seen.add(key)
-            out.append(name)
-        if len(out) >= 10:
-            break
-    return {"results": out}
+    return {"results": _prioritize_exact_match(
+        local_sorted + cached_names, query
+    )}
 
 
 class WholeFoodRequest(BaseModel):
@@ -1018,7 +1052,7 @@ async def ai_explain(req: ExplainRequest, request: Request):
                 return await client.post(
                     "https://generativelanguage.googleapis.com/v1beta/"
                     f"models/{model}:generateContent",
-                    params={"key": GEMINI_API_KEY},
+                    headers={"x-goog-api-key": GEMINI_API_KEY},
                     json={
                         "contents": [{"parts": [{"text": prompt}]}],
                         "generationConfig": {
@@ -1035,25 +1069,72 @@ async def ai_explain(req: ExplainRequest, request: Request):
                 candidates.append(GEMINI_MODEL_FALLBACK)
 
             for i, model in enumerate(candidates):
-                try:
-                    response = await _generate(model)
-                except httpx.TimeoutException:
-                    if i == len(candidates) - 1:
-                        raise
-                    logger.warning(
-                        "Gemini model '%s' timed out; trying '%s'",
-                        model, candidates[i + 1],
-                    )
-                    continue
-                # 404 = retired model, 429/503 = transient overload
-                # (e.g. demand spike). Try the next configured model.
-                if response.status_code in (404, 429, 503) and i < len(candidates) - 1:
-                    logger.warning(
-                        "Gemini model '%s' returned HTTP %s; trying '%s'",
-                        model, response.status_code, candidates[i + 1],
-                    )
-                    continue
-                break
+                for attempt in range(GEMINI_MAX_RETRIES_PER_MODEL + 1):
+                    try:
+                        response = await _generate(model)
+                    except httpx.TimeoutException:
+                        if i == len(candidates) - 1:
+                            raise
+                        logger.warning(
+                            "Gemini model '%s' timed out; trying '%s'",
+                            model, candidates[i + 1],
+                        )
+                        response = None
+                        break
+                    except httpx.TransportError as exc:
+                        if attempt < GEMINI_MAX_RETRIES_PER_MODEL:
+                            delay = min(
+                                GEMINI_RETRY_BASE_SECONDS * (2 ** attempt),
+                                GEMINI_RETRY_MAX_SECONDS,
+                            )
+                            logger.warning(
+                                "Gemini model '%s' transport failed (%s); retrying",
+                                model, type(exc).__name__,
+                            )
+                            await asyncio.sleep(delay)
+                            continue
+                        if i == len(candidates) - 1:
+                            raise HTTPException(
+                                502, "AI provider request failed"
+                            ) from exc
+                        logger.warning(
+                            "Gemini model '%s' transport failed; trying '%s'",
+                            model, candidates[i + 1],
+                        )
+                        response = None
+                        break
+
+                    if (
+                        response.status_code in GEMINI_TRANSIENT_STATUS_CODES
+                        and attempt < GEMINI_MAX_RETRIES_PER_MODEL
+                    ):
+                        retry_after = response.headers.get("Retry-After")
+                        try:
+                            delay = float(retry_after)
+                        except (TypeError, ValueError):
+                            delay = GEMINI_RETRY_BASE_SECONDS * (2 ** attempt)
+                        delay = min(max(delay, 0.0), GEMINI_RETRY_MAX_SECONDS)
+                        logger.warning(
+                            "Gemini model '%s' returned HTTP %s; retrying",
+                            model, response.status_code,
+                        )
+                        await asyncio.sleep(delay)
+                        continue
+
+                    if (
+                        response.status_code == 404
+                        or response.status_code in GEMINI_TRANSIENT_STATUS_CODES
+                    ) and i < len(candidates) - 1:
+                        logger.warning(
+                            "Gemini model '%s' returned HTTP %s; trying '%s'",
+                            model, response.status_code, candidates[i + 1],
+                        )
+                        response = None
+                        break
+                    break
+
+                if response is not None:
+                    break
 
         if response is None or response.status_code != 200:
             logger.warning(
@@ -1086,5 +1167,5 @@ async def ai_explain(req: ExplainRequest, request: Request):
     except httpx.TimeoutException:
         raise HTTPException(504, "AI explanation timed out")
     except Exception as exc:
-        logger.warning("AI explanation unavailable: %s: %s", type(exc).__name__, exc)
+        logger.warning("AI explanation unavailable (%s)", type(exc).__name__)
         raise HTTPException(502, "AI explanation unavailable")

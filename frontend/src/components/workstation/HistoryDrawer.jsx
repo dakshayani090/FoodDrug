@@ -47,13 +47,13 @@ export default function HistoryDrawer({ history, onSelect, onClear, onNewAnalysi
         </div>
       ) : (
         <div className="divide-y divide-white/5 overflow-hidden rounded-lg border border-bg-border bg-bg-subtle">
-          {history.map((item) => {
+          {history.map((item, index) => {
             const cls = item.result.interaction?.combined_class;
             const label = item.result.interaction?.class_label || `Class ${cls}`;
 
             return (
               <button
-                key={item.id}
+                key={`${item.id}-${index}`}
                 type="button"
                 onClick={() => onSelect(item)}
                 className="group flex w-full flex-col justify-between gap-3 p-4 text-left transition-colors hover:bg-white/5 cursor-pointer sm:flex-row sm:items-center"

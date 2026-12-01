@@ -180,9 +180,11 @@ function ProbabilityDetail({ probabilities }) {
 }
 
 export default function App() {
+  const initialParams = new URLSearchParams(window.location.search);
+  const initialMode = initialParams.get('mode');
   const [tab, setTab] = useState('analysis');
-  const [drug, setDrug] = useState('');
-  const [food, setFood] = useState('');
+  const [drug, setDrug] = useState(() => initialParams.get('drug') || '');
+  const [food, setFood] = useState(() => initialParams.get('food') || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
@@ -190,7 +192,11 @@ export default function App() {
   const [health, setHealth] = useState('checking');
   const [ai, setAi] = useState({ status: 'idle' });
   const [textSize, setTextSize] = useState(() => localStorage.getItem('fda-textsize') || 'medium');
-  const [mode, setMode] = useState(() => localStorage.getItem('fda-mode') || 'compound');
+  const [mode, setMode] = useState(() => (
+    initialMode === 'whole' || initialMode === 'compound'
+      ? initialMode
+      : localStorage.getItem('fda-mode') || 'compound'
+  ));
   const [whole, setWhole] = useState(null);
   const [suggestWhole, setSuggestWhole] = useState(null);
   const [reportTab, setReportTab] = useState('overview');
@@ -245,9 +251,6 @@ export default function App() {
     const d = params.get('drug');
     const f = params.get('food');
     const m = params.get('mode');
-    if (m === 'whole' || m === 'compound') setMode(m);
-    if (d) setDrug(d);
-    if (f) setFood(f);
     if (d && f && !autoRanRef.current) {
       const t = setTimeout(() => {
         if (autoRanRef.current) return;
@@ -273,7 +276,7 @@ export default function App() {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         runAnalysis();
-      } else if (e.key === 'Escape' && !busyRef.current && (drug || food || result)) {
+      } else if (e.key === 'Escape' && !e.defaultPrevented && !busyRef.current && (drug || food || result)) {
         reset();
       }
     }
@@ -810,7 +813,7 @@ export default function App() {
                         foodName={result.food?.query}
                         basisNote="Base = model heuristic index (0–100) for this pair. Illustrative scaling, not a pharmacokinetic model."
                       />
-                      <AlternativesPanel drug={result.drug?.query} />
+                      <AlternativesPanel key={result.drug?.query} drug={result.drug?.query} />
                     </div>
                   )}
                 </div>
