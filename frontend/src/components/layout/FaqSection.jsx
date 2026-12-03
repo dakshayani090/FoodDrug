@@ -5,23 +5,23 @@ import { Card } from '../ui';
 const FAQS = [
   {
     q: 'What does Class 0 / 1 / 2 actually mean?',
-    a: 'Class 0 (Negative) predicts a harmful clash, for example CYP blockade raising drug exposure. Class 1 (Positive) predicts a real interaction through non-CYP mechanisms such as chelation, synergy, or transport; it can be beneficial or additive, so check direction and timing. Class 2 (Non-significant) predicts no meaningful interaction.',
+    a: 'Negative, Positive, and Non-significant are labels from the training data. Positive means the model selected the interaction label without a recorded CYP conflict. It does not show a benefit. A Non-significant label can miss an interaction.',
   },
   {
     q: 'Should I type a whole food or a compound?',
-    a: 'In single-chemical mode, type the bioactive compound rather than the whole food: "Naringin" instead of "grapefruit", or "Phytonadione" instead of "spinach". Whole foods contain dozens of molecules, and the model scores one resolved structure per query. Whole-food mode aggregates the constituent compounds.',
+    a: 'Choose Food compound for a molecule such as naringin. Choose Whole food for grapefruit. Whole-food mode checks selected compounds in the food and shows which results contributed.',
   },
   {
     q: 'How should I read the risk index (0–100)?',
-    a: 'It is a heuristic blend of class probabilities weighted by severity, not a clinical dose. Under ~30 is reassuring, 30–60 means monitor and start low, above 60 means treat as high-caution and consult a clinician. Always cross-check with the probability bars and CYP panel.',
+    a: 'The index combines the three class scores using fixed weights. It is a research display. There are no validated thresholds for prescribing, monitoring, or changing a dose.',
   },
   {
-    q: 'Why does dosage change the advice?',
-    a: 'Most food–drug clashes are concentration-dependent. A culinary pinch rarely saturates liver enzymes, while a concentrated extract can fully block CYP3A4. Use the dose simulator to see how trace, standard, and megadose intake shift projected exposure.',
+    q: 'What does the amount control show?',
+    a: 'The amount control illustrates how a fixed multiplier changes an index. It does not measure blood levels or predict how a serving affects someone.',
   },
   {
     q: 'Can I rely on this for treatment decisions?',
-    a: 'No. This is a research workstation for education and hypothesis generation. It does not see your full medication list, genetics, or organ function. Never start, stop, or dose-adjust a prescription or supplement without a licensed physician or pharmacist.',
+    a: 'This tool supports research and education. A clinical assessment needs patient history, doses, and independent evidence. A pharmacist or clinician can review a specific treatment question.',
   },
 ];
 

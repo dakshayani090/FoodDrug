@@ -22,6 +22,7 @@ async function request(url, { signal, timeout = 10000, ...options } = {}) {
 
 export default function CompoundInput({
   kind,
+  label,
   value,
   onChange,
   disabled,
@@ -136,7 +137,7 @@ export default function CompoundInput({
   return (
     <div className="relative flex-1" ref={wrapRef}>
       <label htmlFor={id} className="mb-2 block font-mono text-xs uppercase tracking-wide text-stone">
-        {isDrug ? '01 / Pharmaceutical agent' : '02 / Dietary compound'}
+        {label || (isDrug ? 'Medicine' : 'Food compound')}
       </label>
 
       <div className="relative flex items-center">
@@ -146,6 +147,11 @@ export default function CompoundInput({
 
         <input
           id={id}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showDropdown && suggestions.length > 0}
+          aria-controls={showDropdown && suggestions.length ? id + '-options' : undefined}
+          aria-activedescendant={showDropdown && activeIdx >= 0 ? id + '-option-' + activeIdx : undefined}
           value={value}
           onChange={e => {
             onChange(e.target.value);
@@ -165,16 +171,20 @@ export default function CompoundInput({
       </div>
 
       {showDropdown && (
-        <div className="absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-lg border border-bg-border bg-bg-elevated py-1 shadow-2xl">
+        <div id={id + '-options'} role={lookupError ? 'status' : 'listbox'} aria-label="Suggestions" className="absolute left-0 top-full z-50 mt-1.5 max-h-60 w-full overflow-y-auto rounded-lg border border-bg-border bg-bg-elevated py-1 shadow-2xl">
           {lookupError ? (
             <div className="px-4 py-3 font-mono text-xs text-stone-light">
-              Autocomplete unavailable. Type the exact compound name.
+              Suggestions are unavailable. You can still type the full name.
             </div>
           ) : (
             suggestions.map((item, i) => (
               <button
                 type="button"
                 key={item}
+                id={id + '-option-' + i}
+                role="option"
+                aria-selected={i === activeIdx}
+                tabIndex={-1}
                 className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                   i === activeIdx ? 'bg-accent/20 text-ink' : 'text-stone-light hover:bg-white/5 hover:text-ink'
                 }`}
@@ -191,11 +201,11 @@ export default function CompoundInput({
         </div>
       )}
 
-      <div className="mt-1.5 flex items-center justify-between font-mono text-xs text-stone">
+      <div className="mt-1.5 flex items-center justify-between text-sm text-stone">
         <span>
           {helper || (isDrug
-            ? 'PubChem-verified structural record'
-            : 'FooDB compound, not a whole food')}
+            ? 'Look up a medicine by name'
+            : 'Search by compound name')}
         </span>
       </div>
     </div>

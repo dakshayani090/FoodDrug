@@ -1,7 +1,11 @@
+import { formatProbability } from './lib/probability';
+import ResearchHero from './components/layout/ResearchHero';
+import ResultEvidence from './components/workstation/ResultEvidence';
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   FlaskConical, ArrowRight, Info, Apple, ExternalLink,
-  Sparkles, CheckCircle2, XCircle, ArrowLeftRight, Activity, Atom,
+  Sparkles, XCircle, ArrowLeftRight, Activity, Atom,
   SlidersHorizontal,
 } from 'lucide-react';
 import Header from './components/layout/Header';
@@ -14,7 +18,7 @@ import PresetBar from './components/workstation/PresetBar';
 import { WHOLE_FOOD_PRESETS } from './components/workstation/presets';
 import MoleculeViewer from './components/workstation/MoleculeViewer';
 import ShapAnalysis from './components/workstation/ShapAnalysis';
-import RiskGauge from './components/workstation/RiskGauge';
+import StructurePreview from './components/workstation/StructurePreview';
 import AlternativesPanel from './components/workstation/AlternativesPanel';
 import HistoryDrawer from './components/workstation/HistoryDrawer';
 import CypMatrix from './components/workstation/CypMatrix';
@@ -36,15 +40,15 @@ const CLASS_CONFIG = {
     color: '#E5566B',
     icon: XCircle,
     tone: 'danger',
-    desc: 'A harmful pharmacokinetic interaction, typically CYP450 blockade raising systemic exposure. Treat as high caution and confirm with a clinician.',
+    desc: 'The model selected its Negative interaction class. Review the enzyme panel for shared flags.',
   },
   1: {
     label: 'Positive',
     glyph: '◆',
     color: '#10B981',
-    icon: CheckCircle2,
+    icon: Activity,
     tone: 'safe',
-    desc: 'A real interaction through non-CYP mechanisms such as chelation, synergy, or transport. It can be beneficial or additive, so check direction and timing.',
+    desc: 'The model selected its Positive interaction class. This label alone cannot establish the mechanism or a benefit.',
   },
   2: {
     label: 'Non-significant',
@@ -52,22 +56,22 @@ const CLASS_CONFIG = {
     color: '#9AA3B2',
     icon: Info,
     tone: 'neutral',
-    desc: 'No meaningful metabolic competition or absorption shift predicted for a standard serving.',
+    desc: 'The model selected its Non-significant class. An interaction may still be missed.',
   },
 };
 
 // Deterministic notes, shaped per class, used when the AI layer is
 // unavailable so the report still states the effect and outcome.
 const NARRATIVE_FALLBACK = {
-  0: 'These compounds compete for the same clearance route. The food can inhibit the enzyme that eliminates the drug, raising systemic exposure and the risk of dose-dependent adverse effects.',
-  1: 'These compounds interact through a non-CYP mechanism such as chelation, transport, or additive pharmacodynamics. The effect is real, so confirm whether it strengthens or weakens the drug and monitor accordingly.',
-  2: 'No meaningful metabolic competition or absorption shift is predicted for a standard serving. Exposure should remain within the usual range.',
+  0: 'The model gave this pair a negative label. This result alone cannot tell whether someone will have side effects.',
+  1: 'The model gave this pair a positive label. A benefit would need to be confirmed in people.',
+  2: 'The model found no clear interaction. It could still miss an effect.',
 };
 
 const REPORT_TABS = [
   { id: 'overview', label: 'Overview', icon: Activity },
-  { id: 'chemistry', label: 'Chemistry', icon: Atom },
-  { id: 'evidence', label: 'Evidence', icon: FlaskConical },
+  { id: 'chemistry', label: 'Molecular analysis', icon: Atom },
+  { id: 'evidence', label: 'SHAP & probabilities', icon: FlaskConical },
   { id: 'tools', label: 'Research tools', icon: SlidersHorizontal },
 ];
 
@@ -88,63 +92,24 @@ function probabilityList(probabilities) {
   return [0, 1, 2].map((key) => {
     const meta = CLASS_CONFIG[key];
     const value = Number(probabilities?.[String(key)]) || 0;
-    return { key, ...meta, value, pct: Math.round(value * 100) };
+    return { key, ...meta, value, pct: value * 100 };
   });
 }
 
-function VerdictSummary({ classMeta, ClassIcon, risk, probabilities, drug, food }) {
-  const riskText = Number.isFinite(risk) ? risk.toFixed(1) : '—';
+function VerdictSummary({ classMeta, ClassIcon, risk, probabilities, drug, food, compounds }) {
   const entries = probabilityList(probabilities);
-
-  return (
-    <div
-      aria-label="Verdict summary"
-      className="sticky top-28 z-20 -mx-4 border-y border-bg-border bg-bg px-4 py-3 sm:-mx-6 md:top-16 md:mx-0 md:rounded-xl md:border md:px-5"
-    >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border"
-            style={{
-              borderColor: `${classMeta.color}66`,
-              backgroundColor: `${classMeta.color}14`,
-              color: classMeta.color,
-            }}
-          >
-            <ClassIcon size={18} />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-stone">Verdict</span>
-              <Badge tone={classMeta.tone}>{classMeta.label}</Badge>
-            </div>
-            <p className="truncate text-sm font-medium text-ink">
-              {drug} <span className="text-stone">×</span> {food}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-bg-border bg-bg-surface px-2.5 py-1.5 font-mono text-[11px] text-stone">
-            Risk <strong className="font-semibold text-ink">{riskText}</strong>/100
-          </span>
-          {entries.map((entry) => (
-            <span
-              key={entry.key}
-              className="inline-flex items-center gap-1.5 rounded-md border border-bg-border bg-bg-surface px-2.5 py-1.5 font-mono text-[11px]"
-            >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: entry.color }} />
-              <span className="text-stone">{entry.label}</span>
-              <strong className="font-semibold text-ink">{entry.pct}%</strong>
-            </span>
-          ))}
-        </div>
-      </div>
-      <p className="mt-2 font-mono text-[10px] uppercase tracking-wide text-stone">
-        Research and education only. Not medical advice.
-      </p>
+  return <section aria-label="Verdict summary" className="prediction-center" style={{ '--verdict-color': classMeta.color }}>
+    <div className="prediction-heading">
+      <div><p className="hero-kicker">Pairwise model prediction</p><h2>{drug} <span>×</span> {food}</h2></div>
+      <span className="prediction-verdict"><ClassIcon size={18} />{classMeta.label}</span>
     </div>
-  );
+    <div className="prediction-data">
+      <div className="prediction-risk"><p>Heuristic risk index</p><strong>{Number.isFinite(risk) ? risk.toFixed(1) : '—'}<small> / 100</small></strong><div className="risk-track"><span style={{ width: `${Number.isFinite(risk) ? Math.max(0, Math.min(100, risk)) : 0}%` }} /></div><span>Model-derived index, not a clinical risk probability.</span></div>
+      <div className="prediction-probabilities"><p>Model class probabilities</p>{entries.map(entry => <div key={entry.key} className="probability-row"><span>{entry.label}</span><div><i style={{ width: `${entry.pct}%`, backgroundColor: entry.color }} /></div><strong>{formatProbability(entry.value)}</strong></div>)}<small>Model scores do not measure clinical certainty.</small></div>
+      <div className="prediction-structures"><StructurePreview compound={compounds.drug} /><StructurePreview compound={compounds.food} /></div>
+    </div>
+    <p className="prediction-disclaimer">Research and education only. Not medical advice. Clinical effects require independent evidence.</p>
+  </section>;
 }
 
 function ProbabilityDetail({ probabilities }) {
@@ -154,7 +119,7 @@ function ProbabilityDetail({ probabilities }) {
       <p className="font-mono text-xs uppercase tracking-wide text-accent">Class probabilities</p>
       <h3 className="mt-1 text-lg font-semibold text-ink">Model distribution</h3>
       <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-        Probabilities describe model decision certainty across the 28 pairwise descriptors and CYP450 flags.
+        These are model class scores, not the probability of a clinical outcome. Held-out evaluation measures performance on separate data.
       </p>
       <div className="mt-5 space-y-4">
         {entries.map((entry) => (
@@ -164,7 +129,7 @@ function ProbabilityDetail({ probabilities }) {
                 <span aria-hidden="true" style={{ color: entry.color }}>{entry.glyph}</span>
                 {entry.label}
               </span>
-              <span className="font-mono font-semibold" style={{ color: entry.color }}>{entry.pct}%</span>
+              <span className="font-mono font-semibold" style={{ color: entry.color }}>{formatProbability(entry.value)}</span>
             </div>
             <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/5">
               <div
@@ -179,10 +144,29 @@ function ProbabilityDetail({ probabilities }) {
   );
 }
 
+function pageFromLocation() {
+  const page = window.location.pathname.replace(/\/$/, '');
+  if (page === '/check' || window.location.search.includes('drug=')) return 'analysis';
+  if (['/history', '/method', '/guide'].includes(page)) return page.slice(1);
+  return 'home';
+}
+
 export default function App() {
   const initialParams = new URLSearchParams(window.location.search);
   const initialMode = initialParams.get('mode');
-  const [tab, setTab] = useState('analysis');
+  const [tab, setActiveTab] = useState(pageFromLocation);
+  const reducedMotion = useReducedMotion();
+  const pageRef = useRef(null);
+  function setTab(next) {
+    if (next === tab) return;
+    window.history.pushState(null, '', next === 'home' ? '/' : next === 'analysis' ? '/check' : `/${next}`);
+    setActiveTab(next);
+  }
+  useEffect(() => {
+    const onPopState = () => setActiveTab(pageFromLocation());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [drug, setDrug] = useState(() => initialParams.get('drug') || '');
   const [food, setFood] = useState(() => initialParams.get('food') || '');
   const [busy, setBusy] = useState(false);
@@ -190,6 +174,7 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState(loadHistory);
   const [health, setHealth] = useState('checking');
+  const [healthMeta, setHealthMeta] = useState(null);
   const [ai, setAi] = useState({ status: 'idle' });
   const [textSize, setTextSize] = useState(() => localStorage.getItem('fda-textsize') || 'medium');
   const [mode, setMode] = useState(() => (
@@ -232,6 +217,7 @@ export default function App() {
       .then((data) => {
         if (!controller.signal.aborted) {
           setHealth(data.status === 'ready' ? 'ready' : 'offline');
+          setHealthMeta({ modelVariant: data.model_variant || 'canonical', nFeatures: data.n_features || 28 });
         }
       })
       .catch(() => {
@@ -265,10 +251,10 @@ export default function App() {
   // Scroll to results on new prediction
   useEffect(() => {
     if (result && !busy) {
-      const t = setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      const t = setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' }), 120);
       return () => clearTimeout(t);
     }
-  }, [result, busy]);
+  }, [result, busy, reducedMotion]);
 
   // Keyboard shortcuts: Ctrl/Cmd+Enter = run, Esc = reset
   useEffect(() => {
@@ -478,62 +464,58 @@ export default function App() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-bg font-sans text-ink">
-      <Header
+      {tab !== 'home' && <Header
         tab={tab}
         setTab={setTab}
+        onHome={() => setTab('home')}
         historyCount={history.length}
         health={health}
+        healthMeta={healthMeta}
         textSize={textSize}
         onTextSize={setTextSize}
-      />
+      />}
 
-      <main className="relative z-10 flex-1">
+      <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo({ top: 0, behavior: 'instant' })}>
+      <motion.main
+        key={tab}
+        ref={pageRef}
+        tabIndex={-1}
+        className="relative z-10 flex-1 outline-none"
+        initial={{ opacity: 0, y: reducedMotion ? 0 : 22 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: reducedMotion ? 0 : -14 }}
+        transition={{ duration: reducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+        onAnimationComplete={() => pageRef.current?.focus({ preventScroll: true })}
+      >
+        {tab === 'home' && (
+          <div className="landing-page mx-auto w-full max-w-7xl px-4 sm:px-6 md:px-8">
+            <ResearchHero onExplore={() => setTab('analysis')} />
+          </div>
+        )}
         {tab === 'analysis' && (
           <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 md:px-8 md:py-10">
-            <section className="mb-6">
-              <p className="font-mono text-xs font-medium uppercase tracking-editorial text-accent">
-                {mode === 'whole' ? 'Whole-food analysis' : 'Compound analysis'}
-              </p>
-              <h1 className="mt-2 max-w-3xl text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-                {mode === 'whole'
-                  ? 'Check a medicine against a whole food'
-                  : 'Check a medicine against a food compound'}
-              </h1>
-              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink-muted">
-                {mode === 'whole'
-                  ? 'Decompose the food into its constituent compounds, score each against the medicine, and inspect the worst-case verdict.'
-                  : 'Resolve both structures, score the pairwise interaction, and inspect the mechanism, confidence, and supporting evidence.'}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
+            <section id="workstation" className="workstation-heading">
+              <div><p className="hero-kicker">Analysis workspace</p><h2>{mode === 'whole' ? 'Medicine + whole food' : 'Medicine + food compound'}</h2></div>
+              <div className="flex flex-wrap items-center gap-2">
                 <SessionStats history={history} />
-                <div className="lg:hidden">
-                  <TextSizeControl value={textSize} onChange={setTextSize} />
-                </div>
+                <TextSizeControl value={textSize} onChange={setTextSize} />
               </div>
             </section>
 
-            <Card className="p-4 sm:p-6 md:p-8">
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-bg-border pb-4">
-                <div>
-                  <p className="font-mono text-xs uppercase tracking-wide text-accent">
-                    {mode === 'whole' ? 'Whole-food aggregate' : 'Pairwise interaction'}
-                  </p>
-                  <h2 className="mt-1 text-lg font-semibold text-ink">
-                    {mode === 'whole' ? 'One medicine and one whole food' : 'One medicine and one food compound'}
-                  </h2>
-                </div>
-                <Badge tone={busy ? 'brass' : 'neutral'}>
-                  {busy ? 'Inference active' : 'Ready'}
-                </Badge>
+            <details className={`pairing-editor ${result || whole ? "has-result" : ""}`} open={!result && !whole}><summary>{drug || "Medicine"} × {food || "Food"}<span>Edit pairing</span></summary>
+            <section className="interaction-composer" aria-label="Set up an interaction analysis">
+              <div className="min-w-0">
+              <div className="composer-intro">
+                <div><p className="hero-kicker">Interaction setup</p><h2>Define the molecular pair</h2></div>
+                <p>Connect a medicine with food chemistry.<br />Explore the prediction and the evidence behind it.</p>
               </div>
-
               <div
-                className="mb-6 inline-flex rounded-lg border border-bg-border bg-bg-elevated p-1"
+                className="composer-modes"
                 role="group"
                 aria-label="Analysis mode"
               >
                 {[
-                  { id: 'compound', label: 'Single chemical' },
+                  { id: 'compound', label: 'Food compound' },
                   { id: 'whole', label: 'Whole food' },
                 ].map((m) => (
                   <button
@@ -541,20 +523,26 @@ export default function App() {
                     type="button"
                     onClick={() => changeMode(m.id)}
                     aria-pressed={mode === m.id}
-                    className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`composer-mode ${
                       mode === m.id
                         ? 'border-accent/40 bg-accent/15 text-ink'
                         : 'border-transparent text-stone hover:bg-white/5 hover:text-ink'
                     }`}
                   >
+                    {mode === m.id && <motion.span className="composer-mode-highlight" layoutId="pairing-mode" transition={{ duration: reducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }} aria-hidden="true" />}
                     {m.label}
+                    <span className="mode-description">{m.id === 'compound' ? 'One defined molecule' : 'Compounds within a food'}</span>
                   </button>
                 ))}
               </div>
 
-              <form onSubmit={runAnalysis} className="space-y-5">
-                <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-center">
+              <form onSubmit={runAnalysis} className="composer-form">
+                <div className="composer-fields">
+                  <div className="pairing-panel medicine-panel">
+                    <div className="pairing-caption"><span>01 / MEDICINE</span></div>
+                    <p className="pairing-title">Medicine</p>
                   <CompoundInput kind="drug" value={drug} onChange={setDrug} disabled={busy} />
+                  </div>
 
                   <button
                     type="button"
@@ -562,12 +550,16 @@ export default function App() {
                     disabled={busy || (!drug && !food)}
                     title="Swap drug and food"
                     aria-label="Swap drug and food inputs"
-                    className="mx-auto flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-bg-border bg-bg-elevated text-stone transition-colors hover:border-accent/50 hover:text-ink disabled:opacity-40 md:mx-0 cursor-pointer"
+                    className="composer-swap"
                   >
                     <ArrowLeftRight size={16} />
                   </button>
 
+                  <div className="pairing-panel food-panel">
+                    <div className="pairing-caption"><span>02 / {mode === 'whole' ? 'WHOLE FOOD' : 'FOOD COMPOUND'}</span></div>
+                    <motion.p key={mode} className="pairing-title" initial={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reducedMotion ? 0 : 0.32 }}>{mode === 'whole' ? 'Whole-food matrix' : 'Dietary compound'}</motion.p>
                   <CompoundInput
+                    label={mode === 'whole' ? 'Whole food' : 'Food compound'}
                     kind="food"
                     value={food}
                     onChange={setFood}
@@ -577,39 +569,34 @@ export default function App() {
                     placeholder={mode === 'whole' ? 'e.g. Grapefruit, Turmeric' : undefined}
                     helper={mode === 'whole' ? 'Whole-food database: 900+ mapped foods' : undefined}
                   />
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-3 border-t border-bg-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-2 text-sm text-stone">
-                    <Info size={15} className="flex-shrink-0 text-stone-light" />
-                    <span>
-                      {mode === 'whole'
-                        ? 'One medicine and one whole food per check. Ctrl/Cmd+Enter runs.'
-                        : 'One medicine and one food compound per check. Ctrl/Cmd+Enter runs.'}
-                    </span>
-                  </div>
+                <div className="composer-actions">
+                  <span className="composer-hint"><span className={`pairing-status ${drug.trim() && food.trim() ? 'is-ready' : ''}`} />{drug.trim() && food.trim() ? 'Pair ready to analyse' : 'Add a medicine and a food to begin'}<small>Model predictions are for research, not clinical decisions.</small></span>
 
                   <Button
                     type="submit"
                     variant="primary"
                     size="lg"
                     disabled={busy || !drug.trim() || !food.trim()}
-                    className="w-full sm:w-auto"
+                    className="composer-submit"
                   >
-                    <FlaskConical size={18} />
                     <span>{busy ? 'Checking…' : 'Run analysis'}</span>
                     {!busy && <ArrowRight size={18} />}
                   </Button>
                 </div>
               </form>
+              <div className="composer-evidence"><span><Atom size={16} /> Molecular structures</span><span><Activity size={16} /> Interaction prediction</span><span><SlidersHorizontal size={16} /> Evidence & explanations</span></div>
+              </div>
 
               <PresetBar
                 onSelect={handlePresetSelect}
                 disabled={busy}
                 presets={mode === 'whole' ? WHOLE_FOOD_PRESETS : undefined}
-                title={mode === 'whole' ? 'WHOLE-FOOD EXAMPLES · ONE PER CLASS' : undefined}
+                title={mode === 'whole' ? 'Whole-food examples' : undefined}
               />
-            </Card>
+            </section></details>
 
             {mode === 'whole' && whole && (
               <section id="whole-food-results" className="mt-6 scroll-mt-28 animate-fade-in md:scroll-mt-20">
@@ -662,8 +649,9 @@ export default function App() {
             )}
 
             {result && !busy && (
-              <section ref={resultsRef} className="mt-8 scroll-mt-32 md:scroll-mt-20">
+              <section ref={resultsRef} className="results-workspace mt-5 scroll-mt-36 md:scroll-mt-24">
                 <VerdictSummary
+                  compounds={result}
                   classMeta={classMeta}
                   ClassIcon={ClassIcon}
                   risk={risk}
@@ -672,6 +660,7 @@ export default function App() {
                   food={result.food?.query || food}
                 />
 
+                <ResultEvidence result={result} />
                 <div className="mt-3">
                   <ResultActions
                     drug={result.drug?.query || drug}
@@ -716,60 +705,42 @@ export default function App() {
                 <div className="mt-4">
                   {reportTab === 'overview' && (
                     <div className="space-y-4 animate-fade-in">
-                      <div className="grid gap-4 lg:grid-cols-12">
-                        <Card tone="accent" className="p-5 sm:p-6 lg:col-span-8">
+                      <div className="interpretation-layout">
+                        <Card tone="accent" className="interpretation-panel p-5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-wide text-accent">
                               <Sparkles size={14} />
                               Interpretation
                             </span>
                             <Badge tone={ai.status === 'ready' ? 'accent' : 'neutral'}>
-                              {ai.status === 'ready' ? 'Gemini' : ai.status === 'loading' ? 'Generating' : 'Deterministic'}
+                              {ai.status === 'ready' ? 'Gemini' : ai.status === 'loading' ? 'Generating' : 'Built-in summary'}
                             </Badge>
                           </div>
                           <h3 className="mt-3 text-lg font-semibold text-ink">
-                            {cls === 0
-                              ? 'Effects of this combination'
-                              : cls === 1
-                                ? 'Positive interaction through a non-CYP mechanism'
-                                : 'No meaningful interaction predicted'}
+                            What the result means
                           </h3>
-                          {ai.status === 'loading' ? (
-                            <div className="mt-4 flex items-center gap-3 text-sm text-ink-muted">
-                              <FlaskConical size={18} className="text-accent" />
-                              <span>Generating biochemical narrative…</span>
-                            </div>
-                          ) : (
-                            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                              {ai.status === 'ready'
-                                ? ai.summary
-                                : (NARRATIVE_FALLBACK[cls] ?? NARRATIVE_FALLBACK[2])}
-                            </p>
-                          )}
-                          <p className="mt-4 border-t border-bg-border pt-3 font-mono text-[10px] uppercase tracking-wide text-stone">
-                            Do not rely on AI for pharmacotherapy decisions.
+                          <p className="mt-3 text-sm leading-relaxed text-ink-muted">{NARRATIVE_FALLBACK[cls] ?? NARRATIVE_FALLBACK[2]}</p>
+                          {ai.status === 'ready' && ai.summary && <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.2 }} className="ai-explanation mt-3 text-sm leading-relaxed text-ink-muted">{ai.summary}</motion.p>}
+                          {ai.status === 'loading' && <div className="explanation-progress" role="status"><span className="explanation-skeleton" /><span>Generating a plain-English explanation…</span></div>}
+                          <p className="mt-4 border-t border-bg-border pt-3 text-sm text-stone">
+                            Ask a pharmacist before changing how you take a medicine.
                           </p>
                         </Card>
 
-                        <Card className="p-5 sm:p-6 lg:col-span-4">
-                          <RiskGauge score={risk} accent={classMeta.color} />
-                          <div className="mt-4 border-t border-bg-border pt-4">
-                            <p className="font-mono text-xs uppercase tracking-wide text-stone">Outcome</p>
-                            <h3 className="mt-1 text-xl font-semibold" style={{ color: classMeta.color }}>
-                              {classMeta.label}
-                            </h3>
-                            <p className="mt-2 text-sm leading-relaxed text-ink-muted">{classMeta.desc}</p>
-                          </div>
-                        </Card>
+                      </div>
+                      <div className="evidence-shortcuts" aria-label="Explore prediction evidence">
+                        <button type="button" onClick={() => setReportTab('evidence')}><span>01 / FEATURE ATTRIBUTION</span><strong>Inspect SHAP contributions →</strong></button>
+                        <a href="#cyp-evidence"><span>02 / ENZYME EVIDENCE</span><strong>Review CYP450 flags ↓</strong></a>
+                        <button type="button" onClick={() => setReportTab('chemistry')}><span>03 / MOLECULAR ANALYSIS</span><strong>Explore structures →</strong></button>
                       </div>
 
-                      <MechanismInsights cls={cls} drug={result.drug?.query} food={result.food?.query} probabilities={interaction.probabilities} />
+                      <MechanismInsights result={result} />
 
-                      <div className="grid gap-4 lg:grid-cols-12">
-                        <div className="lg:col-span-7">
+                      <div id="cyp-evidence" className="grid scroll-mt-36 gap-4 lg:grid-cols-12">
+                        <div className="min-w-0 lg:col-span-7">
                           <CypMatrix drugName={result.drug?.query} foodName={result.food?.query} cyp={result.cyp} />
                         </div>
-                        <div className="lg:col-span-5">
+                        <div className="min-w-0 lg:col-span-5">
                           <PathwayDiagram drugName={result.drug?.query} foodName={result.food?.query} cyp={result.cyp} />
                         </div>
                       </div>
@@ -792,10 +763,10 @@ export default function App() {
 
                   {reportTab === 'evidence' && (
                     <div className="grid gap-4 animate-fade-in lg:grid-cols-12">
-                      <div className="lg:col-span-5">
+                      <div className="min-w-0 lg:col-span-5">
                         <ProbabilityDetail probabilities={interaction.probabilities} />
                       </div>
-                      <div className="lg:col-span-7">
+                      <div className="min-w-0 lg:col-span-7">
                         <ShapAnalysis
                           compound={result.drug}
                           explainedClass={cls}
@@ -834,18 +805,19 @@ export default function App() {
         )}
 
         {tab === 'method' && (
-          <div className="animate-fade-in">
+          <div>
             <PipelineSection />
             <OntologyMarquee />
           </div>
         )}
 
         {tab === 'guide' && (
-          <div className="animate-fade-in py-10">
+          <div className="py-10">
             <FaqSection />
           </div>
         )}
-      </main>
+      </motion.main>
+      </AnimatePresence>
 
       <Footer />
     </div>

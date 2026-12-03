@@ -40,7 +40,7 @@ function BlockerPill({ cx, cy, foodName }) {
         fill="rgba(197,164,109,0.10)" stroke={FOOD} strokeWidth={1} strokeDasharray="4 3" />
       <text x={cx} y={cy + 4} textAnchor="middle" fill={FOOD} fontSize={11} fontWeight={600}
         fontFamily="Geist, sans-serif">
-        {short} blocks ✕
+        {short} inhibitor flag
       </text>
     </g>
   );
@@ -64,15 +64,15 @@ export default function PathwayDiagram({ drugName, foodName, cyp }) {
   return (
     <CyberCard
       glow={blocked ? 'rose' : 'neutral'}
-      badge={blocked ? 'Clearance blocked' : 'Clearance map'}
+      badge={blocked ? 'Shared lookup flags' : 'Enzyme panel'}
     >
       <div className="p-5 sm:p-6 md:p-7">
         <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="font-mono text-xs uppercase tracking-wide text-accent">
-              Metabolic pathway · clearance map
+              Five-enzyme panel
             </div>
-            <h3 className="mt-1 text-lg font-semibold text-ink">Drug clearance pathway</h3>
+            <h3 className="mt-1 text-lg font-semibold text-ink">Enzyme overlap diagram</h3>
           </div>
           <span className={`self-start rounded-md border px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide sm:self-auto ${
             blocked
@@ -81,19 +81,19 @@ export default function PathwayDiagram({ drugName, foodName, cyp }) {
           }`}>
             {blocked
               ? `${shared.length} shared enzy${shared.length > 1 ? 'mes' : 'me'}`
-              : 'Independent routes'}
+              : 'No overlap recorded'}
           </span>
         </div>
 
         <p className="mb-5 max-w-3xl text-sm leading-relaxed text-ink-muted">
           {blocked
-            ? 'Read each row left to right. The drug is cleared through the shared cytochrome; the dietary inhibitor occupies the same active site, throttling clearance and raising systemic exposure.'
-            : 'No cytochrome is used by both compounds. Clearance proceeds through independent routes with no competitive blockade.'}
+            ? 'Each row connects a medicine substrate flag with a food inhibitor flag for the same enzyme.'
+            : 'The lookup found no enzyme with both flags for this pair.'}
         </p>
 
         <div className="overflow-x-auto">
-          <svg viewBox={`0 0 720 ${H}`} className="w-full min-w-[560px]" role="img"
-            aria-label={blocked ? 'Blocked clearance pathway diagram' : 'Independent clearance pathway diagram'}>
+          <svg viewBox={`0 0 720 ${H}`} className="h-auto w-full" role="img"
+            aria-label={blocked ? 'Shared enzyme flag diagram' : 'Diagram showing no shared enzyme flags'}>
             <defs>
               <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                 <path d="M0,0 L8,4 L0,8" fill="none" stroke="#9AA3B2" strokeWidth={1.5} />
@@ -114,7 +114,7 @@ export default function PathwayDiagram({ drugName, foodName, cyp }) {
             </text>
             <text x={outX + nodeW / 2} y={22} textAnchor="middle" fill="#8A97A8" fontSize={10}
               fontFamily="'Geist Mono', monospace">
-              {step(3, 'CLEARANCE')}
+              {step(3, 'LOOKUP RESULT')}
             </text>
 
             {(shared.length > 0 ? shared : [null]).map((enz, i) => {
@@ -126,7 +126,7 @@ export default function PathwayDiagram({ drugName, foodName, cyp }) {
                 <g key={enz || 'clear'}>
                   {/* medicine repeated on every row so each row reads standalone */}
                   <Node x={drugX} y={nodeY} w={nodeW} label={drugName || 'Drug'}
-                    sub="substrate" color={DRUG} />
+                    sub="medicine record" color={DRUG} />
 
                   {/* drug -> enzyme */}
                   <line x1={drugX + nodeW} y1={midY} x2={enzX} y2={midY}
@@ -136,8 +136,8 @@ export default function PathwayDiagram({ drugName, foodName, cyp }) {
 
                   {/* the exit */}
                   <Node x={enzX} y={nodeY} w={nodeW}
-                    label={enz ? `CYP${enz}` : 'Other CYPs'}
-                    sub={enz ? 'INHIBITED' : 'unshared'}
+                    label={enz ? `CYP${enz}` : 'Five CYPs'}
+                    sub={enz ? 'FLAGGED' : 'unshared'}
                     color={enz ? BLOCKED : IDLE} dashed={!enz} />
 
                   {/* food blocker sits in its own lane above the exit */}
@@ -160,17 +160,17 @@ export default function PathwayDiagram({ drugName, foodName, cyp }) {
                         fill={BLOCKED} fontSize={13} fontWeight={700}>✕</text>
                       <text x={(enzX + nodeW + outX) / 2} y={midY + 28} textAnchor="middle"
                         fill={BLOCKED} fontSize={10} fontFamily="'Geist Mono', monospace">
-                        ACCUMULATION
+                        OVERLAP
                       </text>
-                      <Node x={outX} y={nodeY} w={nodeW} label="Elevated exposure"
-                        sub="AUC ↑ · t½ ↑" color={BLOCKED} />
+                      <Node x={outX} y={nodeY} w={nodeW} label="Shared flag"
+                        sub="both records" color={BLOCKED} />
                     </g>
                   ) : (
                     <g>
                       <line x1={enzX + nodeW} y1={midY} x2={outX} y2={midY}
                         stroke={IDLE} strokeWidth={1.5} className="flow-dash" markerEnd="url(#arrow)" />
-                      <Node x={outX} y={nodeY} w={nodeW} label="Cleared metabolites"
-                        sub="excretion" color={IDLE} dashed />
+                      <Node x={outX} y={nodeY} w={nodeW} label="No shared flag"
+                        sub="panel lookup" color={IDLE} dashed />
                     </g>
                   )}
                 </g>
@@ -180,8 +180,7 @@ export default function PathwayDiagram({ drugName, foodName, cyp }) {
         </div>
 
         <p className="mt-4 font-mono text-xs leading-relaxed text-stone">
-          Schematic of primary clearance routes only; dose, timing, genetics, and parallel pathways
-          modulate real outcomes.
+          This lookup does not measure changes in blood levels or clearance.
         </p>
       </div>
     </CyberCard>

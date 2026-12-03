@@ -78,7 +78,7 @@ export default function CypMatrix({ drugName, foodName, cyp }) {
             {hasAnyBottleneck ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-danger/40 bg-danger/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-danger">
                 <span className="h-1.5 w-1.5 rounded-full bg-danger" />
-                Metabolic clash
+                Shared enzyme flags
               </span>
             ) : null}
             <span className="self-start rounded-md border border-bg-border bg-bg-elevated px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-stone-light sm:self-auto">
@@ -88,13 +88,11 @@ export default function CypMatrix({ drugName, foodName, cyp }) {
         </div>
 
         <p className="mb-5 max-w-3xl text-sm leading-relaxed text-ink-muted">
-          Cytochrome P450 enzymes in the liver and intestinal mucosa clear exogenous compounds. When
-          a dietary compound inhibits an enzyme that clears the drug, serum levels can rise rapidly
-          and produce systemic toxicity.
+          Select an enzyme to inspect its flags. A shared flag means the medicine is listed as a substrate and the food compound as an inhibitor for that enzyme.
         </p>
 
         {/* Enzyme Cards Grid */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {ENZYMES.map((enzyme) => {
             const isSubstrate = drugSubs.includes(enzyme.id);
             const isInhibitor = foodInhs.includes(enzyme.id);
@@ -144,12 +142,12 @@ export default function CypMatrix({ drugName, foodName, cyp }) {
                   {isBottleneck ? (
                     <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase text-danger">
                       <ShieldAlert size={13} />
-                      Bottleneck blockade
+                      Shared CYP flag
                     </span>
                   ) : isSubstrate ? (
-                    <span className="font-mono text-[11px] text-accent-light">Primary drug clearance</span>
+                    <span className="font-mono text-[11px] text-accent-light">Drug substrate flag</span>
                   ) : (
-                    <span className="font-mono text-[11px] text-stone">No kinetic clash</span>
+                    <span className="font-mono text-[11px] text-stone">No shared flag</span>
                   )}
                 </div>
               </button>

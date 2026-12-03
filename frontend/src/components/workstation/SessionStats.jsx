@@ -32,10 +32,10 @@ export default function SessionStats({ history }) {
         <BarChart3 size={14} className="text-accent" />
         Session
       </span>
-      <span className="text-sm font-semibold text-ink">{stats.total} runs</span>
+      <span className="text-sm font-semibold text-ink">{stats.total} {stats.total === 1 ? 'run' : 'runs'}</span>
       {stats.avgRisk != null && (
         <span className="hidden font-mono text-xs text-stone-light sm:inline">
-          avg risk {stats.avgRisk.toFixed(1)}
+          mean index {stats.avgRisk.toFixed(1)}
         </span>
       )}
       <div className="hidden items-end gap-1.5 md:flex" title="Outcome mix this session">

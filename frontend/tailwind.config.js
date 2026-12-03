@@ -84,16 +84,16 @@ export default {
     extend: {
       colors: {
         bg: {
-          DEFAULT: '#0A1020',
-          surface: '#0F1728',
-          elevated: '#152034',
-          subtle: '#0C1424',
-          border: 'rgba(148, 163, 184, 0.16)',
+          DEFAULT: 'rgb(var(--bg) / <alpha-value>)',
+          surface: 'rgb(var(--surface) / <alpha-value>)',
+          elevated: 'rgb(var(--elevated) / <alpha-value>)',
+          subtle: 'rgb(var(--subtle) / <alpha-value>)',
+          border: 'rgb(var(--line) / <alpha-value>)',
         },
         ink: {
-          DEFAULT: '#E7EDF5',
-          muted: '#A9B6C7',
-          faint: '#7C8A9E',
+          DEFAULT: 'rgb(var(--ink) / <alpha-value>)',
+          muted: 'rgb(var(--muted) / <alpha-value>)',
+          faint: 'rgb(var(--faint) / <alpha-value>)',
         },
         accent: {
           DEFAULT: accent[500],
@@ -134,9 +134,9 @@ export default {
           ...brass,
         },
         stone: {
-          DEFAULT: '#8A97A8',
-          light: '#B6C1CF',
-          dark: '#5A6778',
+          DEFAULT: 'rgb(var(--muted) / <alpha-value>)',
+          light: 'rgb(var(--soft) / <alpha-value>)',
+          dark: 'rgb(var(--faint) / <alpha-value>)',
           ...slateScale,
         },
       },

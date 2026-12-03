@@ -45,6 +45,7 @@ export default function DoseTierSimulator({ baseScore, basisNote, tierIndex: con
             <button
               key={tier.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setTierIndex(idx)}
               className={`rounded-lg border p-4 text-left transition-colors cursor-pointer ${
                 active
@@ -83,10 +84,10 @@ export default function DoseTierSimulator({ baseScore, basisNote, tierIndex: con
         <div className="w-full space-y-1.5 text-left md:w-auto">
           <div className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-stone">
             <TrendingUp size={14} className={TONE_TEXT[tone] || 'text-stone'} />
-            <span>Projected heuristic severity under this dosage</span>
+            <span>Scaled research index</span>
           </div>
           <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-            {currentTier.exposure}
+            The index uses a fixed multiplier and is capped at 100.
           </p>
           {basisNote && (
             <p className="max-w-xl font-mono text-[11px] leading-relaxed text-stone">
@@ -103,7 +104,7 @@ export default function DoseTierSimulator({ baseScore, basisNote, tierIndex: con
             <span className={`font-mono text-[11px] uppercase tracking-wide ${
               !valid ? 'text-stone' : isElevated ? 'text-danger' : isModerate ? 'text-brass' : 'text-accent-light'
             }`}>
-              {!valid ? 'Score unavailable' : isElevated ? 'High toxicity saturation' : isModerate ? 'Moderate monitoring' : 'Negligible clash'}
+              {!valid ? 'Score unavailable' : isElevated ? 'Upper index range' : isModerate ? 'Middle index range' : 'Lower index range'}
             </span>
           </div>
 
