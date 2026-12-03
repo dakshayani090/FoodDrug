@@ -14,8 +14,8 @@ const MOLECULE_PROPS = {
 };
 
 export default function MolecularTelemetry({ drugName, foodName, similarity }) {
-  const drugData = MOLECULE_PROPS[drugName] || { mw: 320.4, logp: 2.5, hbd: 2, hba: 4, tpsa: 68.0, rotb: 4 };
-  const foodData = MOLECULE_PROPS[foodName] || { mw: 280.2, logp: 1.8, hbd: 3, hba: 5, tpsa: 75.0, rotb: 3 };
+  const drugData = MOLECULE_PROPS[drugName] || {};
+  const foodData = MOLECULE_PROPS[foodName] || {};
   const tani = Number.isFinite(similarity?.tanimoto) ? similarity.tanimoto : null;
   const pct = tani === null ? null : (tani * 100).toFixed(1);
 
@@ -117,6 +117,7 @@ export default function MolecularTelemetry({ drugName, foodName, similarity }) {
           </div>
         )}
 
+        <p className="mt-4 text-xs text-stone">Listed descriptors are stored reference approximations, not measurements of this pairing. Missing reference values are unavailable.</p>
         <div className="mt-5 overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
@@ -133,8 +134,8 @@ export default function MolecularTelemetry({ drugName, foodName, similarity }) {
                   <td className="py-3 pr-4 font-medium text-ink">{m.label}</td>
                   <td className="px-4 py-3 font-mono text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-ink">{m.drugVal}</span>
-                      {m.drugPass ? (
+                      <span className="font-semibold text-ink">{drugData.mw ? m.drugVal : 'Unavailable'}</span>
+                      {drugData.mw && (m.drugPass ? (
                         <span className="rounded bg-safe/10 p-0.5 text-safe">
                           <Check size={13} />
                         </span>
@@ -142,13 +143,13 @@ export default function MolecularTelemetry({ drugName, foodName, similarity }) {
                         <span className="rounded bg-brass/10 p-0.5 text-brass">
                           <AlertTriangle size={13} />
                         </span>
-                      )}
+                      ))}
                     </div>
                   </td>
                   <td className="px-4 py-3 font-mono text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-ink">{m.foodVal}</span>
-                      {m.foodPass ? (
+                      <span className="font-semibold text-ink">{foodData.mw ? m.foodVal : 'Unavailable'}</span>
+                      {foodData.mw && (m.foodPass ? (
                         <span className="rounded bg-safe/10 p-0.5 text-safe">
                           <Check size={13} />
                         </span>
@@ -156,7 +157,7 @@ export default function MolecularTelemetry({ drugName, foodName, similarity }) {
                         <span className="rounded bg-brass/10 p-0.5 text-brass">
                           <AlertTriangle size={13} />
                         </span>
-                      )}
+                      ))}
                     </div>
                   </td>
                   <td className="py-3 pl-4 font-mono text-xs text-stone-light">{m.rule}</td>

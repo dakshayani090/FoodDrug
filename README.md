@@ -1,10 +1,16 @@
 # Food_DrugAI
 
+The backend defaults to the preserved 28-feature canonical model. The optional structural ensemble remains experimental and requires separately retained local model artifacts. Its 51.73% accuracy and 0.4586 macro F1 come from the existing five medicine-grouped folds, not independent external validation. Model predictions are unchanged by the interface refinements.
+
 Food_DrugAI is a research workstation for exploring how a drug and a food constituent are classified by an XGBoost model. Enter two names to see a prediction, class probabilities, molecular structures, CYP450 overlap and SHAP feature contributions. Whole-food mode repeats the analysis for selected constituents. The results are intended for education and model evaluation. Medication and dietary decisions require clinical evidence and professional review.
 
 ![Release configuration: 28 features](https://img.shields.io/badge/release_model-28_features-blue) ![Use: research and education](https://img.shields.io/badge/use-research_and_education-teal)
 
-![Pair result showing Warfarin and Naringin, class probabilities and the workstation interpretation](docs/screenshots/pair-result.png)
+![Desktop workstation with analysis inputs and example pairs](docs/screenshots/workstation-1440.png)
+
+[Mobile workstation](docs/screenshots/workstation-390.png) · [Method and evaluation view](docs/screenshots/method.png)
+
+![Pair result showing Simvastatin and Quercetin, class probabilities and the workstation interpretation](docs/screenshots/pair-result.png)
 
 ## Contents
 
@@ -56,10 +62,12 @@ flowchart TD
     Resolve --> PubChem["PubChem lookup"]
     API --> Features["Pair descriptors and CYP flags"]
     Features --> Model["XGBoost classifier"]
-    Features --> SHAP["SHAP explainer"]
+    Features --> SHAP["SHAP contributions for the predicted class"]
     API --> Whole["Whole-food constituent aggregation"]
     Whole --> Features
     API --> Narrative["Optional Gemini explanation"]
+    API --> Coverage["Held-out structure counts and curated examples"]
+    API --> Preview["RDKit conformer and 2D depiction"]
 ~~~
 
 ### Technology stack
@@ -109,7 +117,7 @@ Inference uses the shipped artifacts. Retraining requires the separately obtaine
 | POST | /predict_interaction | Pair prediction, probabilities and feature contributions |
 | POST | /predict_whole_food | Constituent predictions and vote accounting |
 | POST | /alternatives | Model-based candidate screening for a drug |
-| POST | /structure | Molecular structure for a SMILES input |
+| POST | /structure | Computed 3D coordinates, heavy-atom count and 2D drawing for the submitted SMILES |
 | POST | /ai/explain | Optional narrative about pair or whole-food results |
 
 PubChem lookups can require network access for uncached compounds. For optional Gemini explanations, copy backend/.env.example to backend/.env if you do not already have one. Set GEMINI_API_KEY there and restart the API. GEMINI_MODEL and GEMINI_MODEL_FALLBACK select the models. The prediction and deterministic frontend explanation remain available when the narrative service fails.
@@ -125,6 +133,8 @@ The canonical model classified **20 of 27 curated pairs correctly (74.1%)**. A D
 | Drug-food pair | 97.89% | 0.9791 |
 | Drug | 40.96% | 0.2716 |
 | Food constituent | 62.90% | 0.5558 |
+
+The result panel looks up per-medicine held-out counts by exact canonical structure. Where no structure matches, it shows named curated example coverage when available. These sources answer different questions.
 
 The unseen-drug result is especially relevant when presenting a prediction for a new medicine. Pair-grouped folds can still contain familiar drugs and foods. The probabilities are uncalibrated model scores. The small curated set and the grouped experiment answer different evaluation questions.
 

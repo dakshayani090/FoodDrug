@@ -16,7 +16,7 @@ export default function Card({
 }) {
   return (
     <Tag
-      className={`rounded-xl border bg-bg-surface ${TONES[tone] || TONES.default} ${className}`}
+      className={`rounded-md border bg-bg-surface ${TONES[tone] || TONES.default} ${className}`}
       {...rest}
     >
       {children}

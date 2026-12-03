@@ -1,3 +1,5 @@
+import { formatProbability } from '../../lib/probability';
+import ResultEvidence from './ResultEvidence';
 import { useEffect, useState, useRef, useMemo } from 'react';
 import {
   Apple, Search, AlertTriangle,
@@ -11,9 +13,9 @@ import { API } from '../../lib/api';
 // Deterministic note, shaped per class, used when the AI endpoint is
 // unavailable so the section never renders empty.
 const NARRATIVE_FALLBACK = {
-  0: 'At least one constituent inhibits a shared clearance enzyme, so the drug can accumulate and produce dose-dependent adverse effects.',
-  1: 'The constituents interact through non-CYP mechanisms such as chelation, transport, or additive pharmacodynamics. Confirm whether the effect strengthens or weakens the drug.',
-  2: 'No constituent produced a meaningful metabolic conflict for a standard serving. Exposure should remain within the usual range.',
+  0: 'The model gave this whole food a negative label. This result alone cannot tell whether someone will have side effects.',
+  1: 'The model gave this whole food a positive label. A benefit would need to be confirmed in people.',
+  2: 'The model found no clear interaction. It could still miss an effect.',
 };
 
 const CLASS_STYLE = {
@@ -21,21 +23,21 @@ const CLASS_STYLE = {
     color: '#E5566B', glow: 'rose', glyph: '▲',
     badge: 'border-danger/40 text-danger bg-danger/10',
     dot: 'bg-danger', name: 'Negative',
-    desc: 'At least one natural chemical in this food blocks a shared liver exit — worst case wins.',
+    desc: 'At least one compound received a Negative label and had a shared enzyme flag.',
     barColor: 'bg-danger',
   },
   1: {
     color: '#10B981', glow: 'emerald', glyph: '◆',
     badge: 'border-safe/40 text-safe bg-safe/10',
     dot: 'bg-safe', name: 'Positive',
-    desc: 'Constituents interact through non-CYP mechanisms (chelation, synergy, transport).',
+    desc: 'At least one compound received a Positive label, with no counted Negative labels.',
     barColor: 'bg-safe',
   },
   2: {
     color: '#9AA3B2', glow: 'neutral', glyph: '●',
     badge: 'border-white/15 text-stone-light bg-white/5',
     dot: 'bg-[#9AA3B2]', name: 'Non-significant',
-    desc: 'No meaningful clash across the evaluated constituents.',
+    desc: 'The aggregation rule found no counted Negative or Positive labels.',
     barColor: 'bg-[#9AA3B2]',
   },
 };
@@ -156,7 +158,7 @@ function ConstellationMap({ compounds }) {
           <span className="text-stone-light">·</span>
           <span style={{ color: hovered.color }}>{hovered.style.name}</span>
           <span className="text-stone-light">·</span>
-          <span className="text-accent-light">{Math.round(hovered.confidence * 100)}% conf</span>
+          <span className="text-accent-light">{formatProbability(hovered.confidence)} model score</span>
         </div>
       )}
     </div>
@@ -254,18 +256,18 @@ function WorstOffender({ compounds, drug }) {
               ? 'Vote accounting unavailable'
               : setAside
               ? 'Set aside by guardrail — not counted'
-              : 'Dominant adverse constituent'}
+              : 'Highest-scoring Negative constituent'}
           </div>
           <div className="truncate text-base font-semibold text-ink">{worst.compound}</div>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-xs">
             <span className={`rounded border px-2 py-0.5 ${
               setAside || accountingUnavailable ? 'border-white/15 bg-white/5 text-stone-light' : 'border-danger/40 bg-danger/10 text-danger'}`}>
-              {Math.round(worst.confidence * 100)}% confidence
+              {formatProbability(worst.confidence)} model score
             </span>
             {worst.shared_enzymes?.length > 0 && (
               <span className={`rounded border px-2 py-0.5 ${
                 setAside || accountingUnavailable ? 'border-bg-border bg-bg-subtle text-stone-light' : 'border-danger/30 bg-bg-subtle text-danger'}`}>
-                Blocks: CYP{worst.shared_enzymes.join(', CYP')}
+                Shared flags: CYP{worst.shared_enzymes.join(', CYP')}
               </span>
             )}
           </div>
@@ -274,7 +276,7 @@ function WorstOffender({ compounds, drug }) {
               ? 'This API response does not include per-compound vote accounting.'
               : setAside
               ? `Predicted Negative without a shared CYP enzyme, so it is not counted toward the overall class for ${drug}.`
-              : `This constituent shows the highest posterior probability of adverse pharmacokinetic interaction with ${drug}, primarily through shared metabolic clearance pathways.`}
+              : `Among evaluated compounds labeled Negative for ${drug}, this one had the highest model score.`}
           </p>
         </div>
       </div>
@@ -291,9 +293,9 @@ function CypHotspot({ blockedExits }) {
   return (
     <div className="space-y-2">
       <div className="font-mono text-xs uppercase tracking-wide text-stone">
-        CYP enzyme pressure heatmap
+        Shared enzyme flags by compound
       </div>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {enzymes.map(e => {
           const hits = blockedExits[e] || 0;
           const intensity = hits / maxHits;
@@ -445,7 +447,7 @@ export default function WholeFoodPanel({ drug, food }) {
         ? [`Set aside by guardrail (not counted): ${setAsideTotal}`]
         : []),
       Object.keys(blockedExits).length > 0
-        ? `Blocked CYP exits: ${Object.entries(blockedExits).map(([e, n]) => `CYP${e}×${n}`).join(', ')}`
+        ? `Shared CYP flags: ${Object.entries(blockedExits).map(([e, n]) => `CYP${e}×${n}`).join(', ')}`
         : 'No CYP conflicts detected.',
       `Analysis: Research screening only — not medical advice.`
     ].join('\n');
@@ -596,14 +598,10 @@ export default function WholeFoodPanel({ drug, food }) {
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wide text-brass">
                         <Sparkles size={12} />
-                        {data.overall_class === 0
-                          ? 'Effects this combination causes'
-                          : data.overall_class === 1
-                          ? 'Positive combination — beneficial effects'
-                          : 'No meaningful interaction'}
+                        What the result means
                       </span>
                       <span className="flex-shrink-0 rounded border border-brass/20 bg-brass/10 px-2 py-0.5 font-mono text-[10px] text-brass">
-                        {ai.status === 'ready' ? 'Gemini' : ai.status === 'loading' ? 'Generating' : 'Deterministic'}
+                        {ai.status === 'ready' ? 'Gemini' : ai.status === 'loading' ? 'Generating' : 'Built-in summary'}
                       </span>
                     </div>
                     {ai.status === 'loading' ? (
@@ -624,6 +622,7 @@ export default function WholeFoodPanel({ drug, food }) {
                   </div>
                 )}
 
+                <ResultEvidence result={data} whole />
                 {/* Vote bar */}
                 <VoteBar counts={counts} setAside={setAside} total={total} />
 
@@ -716,7 +715,7 @@ export default function WholeFoodPanel({ drug, food }) {
                                 {s.name}
                               </span>
                               <code className="w-14 text-right font-mono text-xs text-stone-light">
-                                {Math.round(d.confidence * 100)}%
+                                {formatProbability(d.confidence)}
                               </code>
                             </span>
                           </div>
@@ -758,21 +757,22 @@ export default function WholeFoodPanel({ drug, food }) {
                     <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-light" />
                     <input
                       type="search"
+                      aria-label="Search constituent compounds"
                       value={query}
                       onChange={e => setQuery(e.target.value)}
                       placeholder="Search constituent compounds…"
                       className="w-full rounded-lg border border-bg-border bg-bg-subtle py-2.5 pl-9 pr-4 text-sm text-ink outline-none transition-colors placeholder:text-stone focus:border-accent/50"
                     />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1 rounded-lg border border-bg-border bg-bg-elevated p-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1 rounded-lg border border-bg-border bg-bg-elevated p-1">
                       {[
                         { cls: null,  label: 'All' },
                         { cls: 0,     label: 'Negative' },
                         { cls: 1,     label: 'Positive' },
                         { cls: 2,     label: 'Non-significant' },
                       ].map(f => (
-                        <button key={String(f.cls)} type="button" onClick={() => setFilterClass(f.cls)}
+                        <button key={String(f.cls)} aria-pressed={filterClass === f.cls} type="button" onClick={() => setFilterClass(f.cls)}
                           className={`rounded-md border px-2.5 py-1 font-mono text-xs transition-colors btn-press cursor-pointer ${
                             filterClass === f.cls ? 'border-accent/40 bg-accent/15 text-ink' : 'border-transparent text-stone hover:text-ink'
                           }`}>
@@ -780,7 +780,7 @@ export default function WholeFoodPanel({ drug, food }) {
                         </button>
                       ))}
                     </div>
-                    <button type="button" onClick={() => setSortDir(d => d === 'desc' ? 'asc' : 'desc')}
+                    <button type="button" aria-label={sortDir === 'desc' ? 'Sort confidence ascending' : 'Sort confidence descending'} onClick={() => setSortDir(d => d === 'desc' ? 'asc' : 'desc')}
                       className="rounded-lg border border-bg-border bg-bg-elevated p-2.5 text-stone transition-colors hover:border-accent/40 hover:text-accent-light cursor-pointer">
                       {sortDir === 'desc' ? <SortDesc size={14} /> : <SortAsc size={14} />}
                     </button>
@@ -861,7 +861,7 @@ export default function WholeFoodPanel({ drug, food }) {
                                       style={{ width: `${a.confidence * 100}%` }} />
                                   </div>
                                   <code className="w-12 text-right font-mono text-xs text-stone-light">
-                                    {Math.round(a.confidence * 100)}%
+                                    {formatProbability(a.confidence)}
                                   </code>
                                 </div>
                               </td>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Box, RotateCcw, ExternalLink } from 'lucide-react';
 import { Button } from '../ui';
 import { API } from '../../lib/api';
+import ThemedDepiction from './ThemedDepiction';
 
 export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
   const container = useRef(null);
@@ -11,19 +12,11 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
   const [structure, setStructure] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [spinning, setSpinning] = useState(true);
+  const [spinning, setSpinning] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [renderStyle, setRenderStyle] = useState('stick'); // 'stick' | 'sphere' | 'ballstick'
   const [colorTheme] = useState(kind === 'drug' ? 'cyanCarbon' : 'greenCarbon');
 
-  // Heavy-atom count derived from the SMILES string for the overlay pill.
-  const heavyAtoms = (() => {
-    const smiles = compound?.smiles || '';
-    const tokens = smiles.match(/\[.*?\]|Br|Cl|[A-Za-z]/g) || [];
-    return tokens.filter((t) => {
-      if (t.startsWith('[')) return !/^\[H/.test(t);
-      return t !== 'H' && t !== 'h';
-    }).length;
-  })();
+  const heavyAtoms = structure?.heavy_atoms;
 
   const accentClass = kind === 'drug' ? 'text-accent' : 'text-brass';
 
@@ -64,7 +57,7 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
 
       viewer = window.$3Dmol.createViewer(container.current, {
         backgroundColor: '#0A1020',
-        backgroundAlpha: 1,
+        backgroundAlpha: 0,
       });
       viewerRef.current = viewer;
 
@@ -128,12 +121,8 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
       if (!res.ok) throw new Error(`Conformer generation failed (${res.status})`);
       const data = await res.json();
       if (!controller.signal.aborted) setStructure(data);
-    } catch {
-      if (!controller.signal.aborted) {
-        // Fallback demo SDF so user always sees the 3D molecule interactive animation
-        const fallbackMolblock = generateFallbackSDF(compound.query);
-        setStructure({ molblock: fallbackMolblock, note: 'Synthesized 3D conformer preview' });
-      }
+    } catch (issue) {
+      if (!controller.signal.aborted) setError(issue.message || 'Structure unavailable. Try again.');
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
@@ -165,7 +154,7 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {structure && (
+            {structure && !error && (
               <>
                 {/* 3D Style Picker */}
                 <div className="flex items-center gap-1 rounded-lg border border-bg-border bg-bg-elevated p-1 font-mono text-xs">
@@ -214,7 +203,7 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
           <div ref={container} className="h-full w-full" />
 
           {/* Floating data-pill overlays (viewer active only; click-through) */}
-          {structure && (
+          {structure && !error && (
             <div className="pointer-events-none absolute inset-0">
               <span className={`absolute left-2 top-2 rounded-md border bg-bg/90 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide ${kind === 'drug' ? 'border-accent/30 text-accent-light' : 'border-brass/30 text-brass'}`}>
                 {compound.source || 'Database'}
@@ -233,6 +222,9 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
             </div>
           )}
 
+          {error && structure?.depiction_svg && (
+            <ThemedDepiction className="absolute inset-0 h-full w-full" alt={`Two-dimensional structure of ${compound.query}`} svg={structure.depiction_svg} />
+          )}
           {!structure && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-bg-subtle p-6 text-center">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-lg border border-bg-border bg-bg-elevated text-stone">
@@ -262,11 +254,11 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
 
         {error && (
           <p className="mt-2 font-mono text-xs text-danger">
-            {error}
+            {structure?.depiction_svg ? 'Showing the computed 2D structure because 3D rendering is unavailable.' : error}
           </p>
         )}
 
-        {structure && (
+        {structure && !error && (
           <p className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-stone-light">
             <span>Drag to rotate 360° · Scroll to zoom · Right-click to pan</span>
             <span className="font-semibold uppercase text-accent">{renderStyle} mode</span>
@@ -274,7 +266,7 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
         )}
         {structure?.note && (
           <p className="mt-1 font-mono text-[11px] text-brass">
-            {structure.note} — backend conformer unavailable, showing schematic preview.
+            {structure.note}
           </p>
         )}
       </div>
@@ -307,39 +299,4 @@ export default function MoleculeViewer({ compound, title, kind = 'drug' }) {
       </div>
     </article>
   );
-}
-
-// Procedural fallback 3D SDF block so 3D viewer renders instantly even without server
-function generateFallbackSDF(name = 'Compound') {
-  return `
-  3Dmol    09302611002D 1   1.00000     0.00000     0
-Molecule: ${name}
- 12 12  0  0  0  0  0  0  0  0999 V2000
-    0.0000    1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    1.2124    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    1.2124   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    0.0000   -1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -1.2124   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -1.2124    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    0.0000    2.8000    0.2000 O   0  0  0  0  0  0  0  0  0  0  0  0
-    2.4249    1.4000   -0.2000 N   0  0  0  0  0  0  0  0  0  0  0  0
-    2.4249   -1.4000    0.1000 O   0  0  0  0  0  0  0  0  0  0  0  0
-    0.0000   -2.8000   -0.1000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -2.4249   -1.4000    0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -2.4249    1.4000   -0.2000 O   0  0  0  0  0  0  0  0  0  0  0  0
-  1  2  2  0  0  0  0
-  2  3  1  0  0  0  0
-  3  4  2  0  0  0  0
-  4  5  1  0  0  0  0
-  5  6  2  0  0  0  0
-  6  1  1  0  0  0  0
-  1  7  1  0  0  0  0
-  2  8  1  0  0  0  0
-  3  9  1  0  0  0  0
-  4 10  1  0  0  0  0
-  5 11  1  0  0  0  0
-  6 12  1  0  0  0  0
-M  END
-$$$$
-`;
 }

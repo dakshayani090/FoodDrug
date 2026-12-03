@@ -111,20 +111,19 @@ export default function AlternativesPanel({ drug }) {
           <div>
             <div className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wide text-safe">
               <Leaf size={13} />
-              Metabolic compatibility · safer dietary substitutes
+              Compound screening
             </div>
             <h3 className="mt-1 text-lg font-semibold text-ink">
-              Low-risk dietary alternatives for {drug}
+              Alternative compound predictions for {drug}
             </h3>
           </div>
           <span className="self-start rounded-md border border-safe/30 bg-safe/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-safe sm:self-auto">
-            Screened across 1,500 compounds
+            Up to 1,500 candidates
           </span>
         </div>
 
         <p className="mb-5 max-w-2xl text-xs leading-relaxed text-ink-muted">
-          Compounds in the FooDB metabolome predicted by the pairwise ensemble to show minimal
-          pharmacokinetic or CYP450 interference with {drug}.
+          The screen lists sampled compounds assigned a Positive or Non-significant label with {drug}. Each percentage is a model score.
         </p>
 
         {busy && (
@@ -133,7 +132,7 @@ export default function AlternativesPanel({ drug }) {
               <div className="flex items-start gap-3">
                 <FlaskConical size={20} className="mt-0.5 flex-shrink-0 text-accent" />
                 <span aria-live="polite">
-                  Scoring the full 1,500-compound sample against the {drug} affinity matrix…
+                  Scoring sampled compounds against {drug}…
                   {slow && ` ${elapsedSeconds}s elapsed.`}
                 </span>
               </div>
@@ -187,7 +186,7 @@ export default function AlternativesPanel({ drug }) {
 
         {data && data.alternatives?.length === 0 && (
           <div className="p-4 font-mono text-xs text-stone">
-            No alternative compounds met the safety threshold for {drug}.
+            No sampled compounds met the model filter for {drug}.
           </div>
         )}
 
@@ -196,13 +195,13 @@ export default function AlternativesPanel({ drug }) {
             {data.alternatives.map((alt, i) => (
               <div
                 key={`${alt.name}-${i}`}
-                className="flex items-center justify-between gap-4 py-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
               >
                 <div className="flex items-center gap-4">
                   <span className="w-6 font-mono text-stone">
                     {String(i + 1).padStart(2, '0')}
                   </span>
-                  <span className="font-medium text-ink">{alt.name}</span>
+                  <span className="break-all font-medium text-ink">{alt.name}</span>
                 </div>
 
                 <div className="flex items-center gap-3">
